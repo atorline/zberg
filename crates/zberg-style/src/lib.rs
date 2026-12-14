@@ -638,10 +638,13 @@ fn parse_class(class: &str, layer: &mut Layer) -> Result<(), ParseError> {
         return Ok(());
     }
     if let Some(value) = class.strip_prefix("border-") {
-        layer.border_color =
-            Some(Paint::Token(token(value).ok_or_else(|| {
-                ParseError::new(class, "unknown border token")
-            })?));
+        let token = match value {
+            "default" => Some(Token::Border),
+            "strong" => Some(Token::BorderStrong),
+            _ => token(value),
+        }
+        .ok_or_else(|| ParseError::new(class, "unknown border token"))?;
+        layer.border_color = Some(Paint::Token(token));
         layer.border_width = Some(1.0);
         return Ok(());
     }
@@ -720,8 +723,15 @@ fn spacing(value: &str) -> Option<f32> {
         "24" => 24.0,
         "32" => 32.0,
         "40" => 40.0,
+        "44" => 44.0,
         "48" => 48.0,
+        "52" => 52.0,
+        "56" => 56.0,
+        "60" => 60.0,
         "64" => 64.0,
+        "72" => 72.0,
+        "80" => 80.0,
+        "96" => 96.0,
         _ => return None,
     };
     Some(units * 4.0)

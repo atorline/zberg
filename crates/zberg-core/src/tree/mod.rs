@@ -147,3 +147,8 @@ pub(crate) fn set_visual_style(element: Element, style: Style) {
 pub fn node_style(element: Element) -> Option<Style> {
     with_rt(|rt| rt.visual_styles.borrow().get(&element.0).cloned())
 }
+
+/// Typography stored on a text node.
+pub fn node_text_style(element: Element) -> crate::text::TextStyle {
+    text_style(element)
+}

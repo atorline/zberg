@@ -1,0 +1,13 @@
+[package]
+name = "zberg-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "CPU dev renderer and golden-image support for Zberg."
+repository.workspace = true
+
+[dependencies]
+zberg-core = { path = "../zberg-core", version = "0.2.0" }
+zberg-style = { path = "../zberg-style", version = "0.2.0" }
+tiny-skia = "0.12"
+cosmic-text = "0.19"
