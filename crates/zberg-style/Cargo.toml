@@ -7,3 +7,4 @@ description = "Class-to-style engine for Zberg. Work in progress."
 repository.workspace = true
 
 [dependencies]
+zberg-layout = { version = "0.2.0", path = "../zberg-layout" }

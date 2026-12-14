@@ -9,6 +9,7 @@ use crate::arena::{Arena, Handle};
 use crate::text::TextStyle;
 use crate::tree::NodeRecord;
 use zberg_layout::{LayoutRect, LayoutStyle};
+use zberg_style::Style;
 
 pub(crate) type SignalId = Handle;
 pub(crate) type MemoId = Handle;
@@ -75,6 +76,7 @@ pub(crate) struct Runtime {
     pub styles: RefCell<HashMap<Handle, LayoutStyle>>,
     pub text_styles: RefCell<HashMap<Handle, TextStyle>>,
     pub layouts: RefCell<HashMap<Handle, LayoutRect>>,
+    pub visual_styles: RefCell<HashMap<Handle, Style>>,
     pending_memos: RefCell<Vec<MemoId>>,
     pending_effects: RefCell<Vec<EffectId>>,
     batch_depth: Cell<u32>,
@@ -101,6 +103,7 @@ impl Runtime {
             styles: RefCell::new(HashMap::new()),
             text_styles: RefCell::new(HashMap::new()),
             layouts: RefCell::new(HashMap::new()),
+            visual_styles: RefCell::new(HashMap::new()),
             pending_memos: RefCell::new(Vec::new()),
             pending_effects: RefCell::new(Vec::new()),
             batch_depth: Cell::new(0),
@@ -222,6 +225,7 @@ impl Runtime {
                 self.styles.borrow_mut().remove(&id);
                 self.text_styles.borrow_mut().remove(&id);
                 self.layouts.borrow_mut().remove(&id);
+                self.visual_styles.borrow_mut().remove(&id);
             }
         }
     }

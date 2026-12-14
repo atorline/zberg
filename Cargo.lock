@@ -473,6 +473,7 @@ dependencies = [
  "unicode-segmentation",
  "zberg-layout",
  "zberg-macros",
+ "zberg-style",
 ]
 
 [[package]]
@@ -502,6 +503,9 @@ dependencies = [
 [[package]]
 name = "zberg-style"
 version = "0.2.0"
+dependencies = [
+ "zberg-layout",
+]
 
 [[package]]
 name = "zberg-test"

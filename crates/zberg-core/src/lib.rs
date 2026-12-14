@@ -40,7 +40,9 @@ pub use scope::{Scope, create_scope, current_scope, dispose_scope, with_scope};
 #[cfg(feature = "text")]
 pub use text::TextEngine;
 pub use text::TextStyle;
-pub use tree::{Element, NodeKind, children, node_count, node_kind, node_layout, node_text};
+pub use tree::{
+    Element, NodeKind, children, node_count, node_kind, node_layout, node_style, node_text,
+};
 pub use view::{Container, TextSource, column, row, spacer, stack, text, text_with_style};
 pub use zberg_layout::{
     Align, AlignContent, Dimension, Display, EdgeInsets, FlexDirection, FlexWrap, Justify,

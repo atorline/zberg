@@ -10,6 +10,7 @@ use crate::arena::Handle;
 use crate::reactive::runtime::{memo_read, with_rt};
 use crate::text::TextStyle;
 use zberg_layout::{LayoutRect, LayoutStyle};
+use zberg_style::Style;
 
 pub(crate) type NodeId = Handle;
 
@@ -134,4 +135,15 @@ pub(crate) fn clear_layouts() {
 /// Computed rectangle relative to the parent. Available after `compute_layout`.
 pub fn node_layout(element: Element) -> Option<LayoutRect> {
     with_rt(|rt| rt.layouts.borrow().get(&element.0).copied())
+}
+
+pub(crate) fn set_visual_style(element: Element, style: Style) {
+    with_rt(|rt| {
+        rt.visual_styles.borrow_mut().insert(element.0, style);
+    });
+}
+
+/// Parsed class style attached to a node, if any.
+pub fn node_style(element: Element) -> Option<Style> {
+    with_rt(|rt| rt.visual_styles.borrow().get(&element.0).cloned())
 }

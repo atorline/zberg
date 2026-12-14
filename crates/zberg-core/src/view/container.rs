@@ -1,13 +1,17 @@
 //! Layout containers. Layout itself arrives in M2.
 
-use crate::tree::{Element, NodeKind, append_child, create_node, set_layout_style};
+use crate::tree::{
+    Element, NodeKind, append_child, create_node, set_layout_style, set_visual_style,
+};
 use zberg_layout::{FlexDirection, LayoutStyle};
+use zberg_style::{LayoutDelta, Style};
 
 /// A container under construction. Call [`Container::build`] to attach it to the tree.
 pub struct Container {
     kind: NodeKind,
     children: Vec<Element>,
     style: Option<LayoutStyle>,
+    visual: Option<Style>,
 }
 
 impl Container {
@@ -16,6 +20,7 @@ impl Container {
             kind,
             children: Vec::new(),
             style: None,
+            visual: None,
         }
     }
 
@@ -34,6 +39,18 @@ impl Container {
     pub fn style(mut self, mut style: LayoutStyle) -> Self {
         style.direction = self.default_direction();
         self.style = Some(style);
+        self
+    }
+
+    /// Apply utility classes. Parse errors panic until the `class!` macro can
+    /// reject them at compile time.
+    pub fn class(mut self, classes: &str) -> Self {
+        let parsed = Style::parse(classes).unwrap_or_else(|error| panic!("{error}"));
+        let delta = parsed.layout(&[]);
+        let mut style = self.style.take().unwrap_or_else(|| self.default_style());
+        apply_layout_delta(&mut style, &delta);
+        self.style = Some(style);
+        self.visual = Some(parsed);
         self
     }
 
@@ -60,6 +77,9 @@ impl Container {
         let element = create_node(self.kind, None);
         let style = self.style.unwrap_or_else(|| self.default_style());
         set_layout_style(element, style);
+        if let Some(visual) = self.visual {
+            set_visual_style(element, visual);
+        }
         for child in self.children {
             append_child(element, child);
         }
@@ -77,4 +97,28 @@ pub fn column() -> Container {
 
 pub fn stack() -> Container {
     Container::new(NodeKind::Stack)
+}
+
+fn apply_layout_delta(style: &mut LayoutStyle, delta: &LayoutDelta) {
+    if let Some(value) = delta.padding {
+        style.padding = value;
+    }
+    if let Some(value) = delta.gap {
+        style.gap = value;
+    }
+    if let Some(value) = delta.width {
+        style.width = value;
+    }
+    if let Some(value) = delta.height {
+        style.height = value;
+    }
+    if let Some(value) = delta.max_width {
+        style.max_width = value;
+    }
+    if let Some(value) = delta.flex_grow {
+        style.flex_grow = value;
+    }
+    if let Some(value) = delta.direction {
+        style.direction = value;
+    }
 }

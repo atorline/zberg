@@ -16,3 +16,4 @@ cosmic-text = { version = "0.19.0", optional = true }
 unicode-segmentation = "1.14.0"
 zberg-layout = { version = "0.2.0", path = "../zberg-layout" }
 zberg-macros = { path = "../zberg-macros", version = "0.2.0", optional = true }
+zberg-style = { version = "0.2.0", path = "../zberg-style" }
