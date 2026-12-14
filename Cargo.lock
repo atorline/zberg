@@ -46,7 +46,6 @@ name = "zberg-core"
 version = "0.1.0"
 dependencies = [
  "zberg-macros",
- "zberg-test",
 ]
 
 [[package]]

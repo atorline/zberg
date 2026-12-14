@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 description = "Headless test harness and counting allocator for Zberg."
 repository.workspace = true
+publish = false
 
 [dependencies]
 zberg-core = { path = "../zberg-core", version = "0.1.0", default-features = false }
