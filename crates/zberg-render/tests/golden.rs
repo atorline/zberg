@@ -79,8 +79,10 @@ fn compare(actual: &Pixmap, golden: &Pixmap) -> Diff {
     let mut pixels_over = 0;
     for (a, b) in actual
         .data()
-        .chunks_exact(4)
-        .zip(golden.data().chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(golden.data().as_chunks::<4>().0.iter())
     {
         let mut over = false;
         for channel in 0..3 {
