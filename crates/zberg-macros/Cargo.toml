@@ -1,0 +1,15 @@
+[package]
+name = "zberg-macros"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Proc macros for Zberg (view! and, later, component)."
+repository.workspace = true
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = "1"
+quote = "1"
+syn = "2"

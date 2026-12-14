@@ -1,0 +1,9 @@
+[package]
+name = "zberg-style"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Class-to-style engine for Zberg. Work in progress."
+repository.workspace = true
+
+[dependencies]

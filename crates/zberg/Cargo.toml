@@ -1,0 +1,9 @@
+[package]
+name = "zberg"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Native Rust UI toolkit by Atorline. Facade crate; work in progress."
+repository.workspace = true
+
+[dependencies]

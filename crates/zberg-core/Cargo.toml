@@ -1,0 +1,17 @@
+[package]
+name = "zberg-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Core reactive tree, signals, and scopes for Zberg, a native Rust UI toolkit by Atorline."
+repository.workspace = true
+
+[features]
+default = ["macros"]
+macros = ["dep:zberg-macros"]
+
+[dependencies]
+zberg-macros = { path = "../zberg-macros", version = "0.1.0", optional = true }
+
+[dev-dependencies]
+zberg-test = { path = "../zberg-test", version = "0.1.0" }
