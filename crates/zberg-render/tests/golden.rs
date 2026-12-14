@@ -17,6 +17,12 @@ struct Scene {
 
 #[test]
 fn golden_images_match() {
+    // Text rasterization differs between platforms. Goldens are pinned to macOS
+    // until per-platform baselines exist.
+    if !cfg!(target_os = "macos") {
+        eprintln!("golden images are pinned to macOS; skipping on this platform");
+        return;
+    }
     let update = std::env::var_os("UPDATE_GOLDEN").is_some();
     let mut engine = TextEngine::new();
     let mut renderer = Renderer::new();
