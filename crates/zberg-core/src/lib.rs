@@ -23,6 +23,7 @@
 mod arena;
 
 pub mod diagnostics;
+pub mod input;
 #[cfg(feature = "text")]
 pub mod layout;
 pub mod reactive;
@@ -31,6 +32,7 @@ pub mod text;
 pub mod tree;
 pub mod view;
 
+pub use input::{FocusKey, FocusManager, TextEdit};
 #[cfg(feature = "text")]
 pub use layout::compute_layout;
 pub use reactive::{Effect, Memo, ReadSignal, Signal, batch, effect, memo, signal, untrack};
