@@ -2,7 +2,9 @@
 
 use crate::reactive::runtime::with_rt;
 use crate::reactive::{Memo, ReadSignal, memo};
-use crate::tree::{Element, NodeKind, TextRef, create_node};
+use crate::text::TextStyle;
+use crate::tree::{Element, NodeKind, TextRef, create_node, set_layout_style, set_text_style};
+use zberg_layout::LayoutStyle;
 
 /// Static or reactive text content.
 pub enum TextSource {
@@ -38,7 +40,11 @@ impl From<Memo<String>> for TextSource {
 /// Create a text node. A bound source is stored as a memo so later renders can
 /// read the latest value without rebuilding the tree.
 pub fn text(content: impl Into<TextSource>) -> Element {
-    match content.into() {
+    text_with_style(content, TextStyle::default())
+}
+
+pub fn text_with_style(content: impl Into<TextSource>, style: TextStyle) -> Element {
+    let element = match content.into() {
         TextSource::Static(value) => {
             let id = with_rt(|rt| rt.texts.borrow_mut().insert(value));
             create_node(NodeKind::Text, Some(TextRef::Static(id)))
@@ -48,5 +54,8 @@ pub fn text(content: impl Into<TextSource>) -> Element {
             create_node(NodeKind::Text, Some(TextRef::Memo(derived.id())))
         }
         TextSource::Memo(derived) => create_node(NodeKind::Text, Some(TextRef::Memo(derived.id()))),
-    }
+    };
+    set_layout_style(element, LayoutStyle::new());
+    set_text_style(element, style);
+    element
 }

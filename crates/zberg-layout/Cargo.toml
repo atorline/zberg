@@ -7,3 +7,4 @@ description = "Layout engine for Zberg (taffy wrapper). Work in progress."
 repository.workspace = true
 
 [dependencies]
+taffy = "0.16.1"

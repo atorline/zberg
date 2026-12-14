@@ -2,10 +2,13 @@
 
 use std::any::Any;
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::arena::{Arena, Handle};
+use crate::text::TextStyle;
 use crate::tree::NodeRecord;
+use zberg_layout::{LayoutRect, LayoutStyle};
 
 pub(crate) type SignalId = Handle;
 pub(crate) type MemoId = Handle;
@@ -69,6 +72,9 @@ pub(crate) struct Runtime {
     pub scopes: RefCell<Arena<ScopeSlot>>,
     pub nodes: RefCell<Arena<NodeRecord>>,
     pub texts: RefCell<Arena<String>>,
+    pub styles: RefCell<HashMap<Handle, LayoutStyle>>,
+    pub text_styles: RefCell<HashMap<Handle, TextStyle>>,
+    pub layouts: RefCell<HashMap<Handle, LayoutRect>>,
     pending_memos: RefCell<Vec<MemoId>>,
     pending_effects: RefCell<Vec<EffectId>>,
     batch_depth: Cell<u32>,
@@ -92,6 +98,9 @@ impl Runtime {
             scopes: RefCell::new(scopes),
             nodes: RefCell::new(Arena::new()),
             texts: RefCell::new(Arena::new()),
+            styles: RefCell::new(HashMap::new()),
+            text_styles: RefCell::new(HashMap::new()),
+            layouts: RefCell::new(HashMap::new()),
             pending_memos: RefCell::new(Vec::new()),
             pending_effects: RefCell::new(Vec::new()),
             batch_depth: Cell::new(0),
@@ -210,6 +219,9 @@ impl Runtime {
                     let _ = self.texts.borrow_mut().remove(text);
                 }
                 let _ = nodes.remove(id);
+                self.styles.borrow_mut().remove(&id);
+                self.text_styles.borrow_mut().remove(&id);
+                self.layouts.borrow_mut().remove(&id);
             }
         }
     }

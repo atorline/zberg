@@ -23,15 +23,27 @@
 mod arena;
 
 pub mod diagnostics;
+#[cfg(feature = "text")]
+pub mod layout;
 pub mod reactive;
 pub mod scope;
+pub mod text;
 pub mod tree;
 pub mod view;
 
+#[cfg(feature = "text")]
+pub use layout::compute_layout;
 pub use reactive::{Effect, Memo, ReadSignal, Signal, batch, effect, memo, signal, untrack};
 pub use scope::{Scope, create_scope, current_scope, dispose_scope, with_scope};
-pub use tree::{Element, NodeKind, children, node_count, node_kind, node_text};
-pub use view::{Container, TextSource, column, row, spacer, stack, text};
+#[cfg(feature = "text")]
+pub use text::TextEngine;
+pub use text::TextStyle;
+pub use tree::{Element, NodeKind, children, node_count, node_kind, node_layout, node_text};
+pub use view::{Container, TextSource, column, row, spacer, stack, text, text_with_style};
+pub use zberg_layout::{
+    Align, AlignContent, Dimension, Display, EdgeInsets, FlexDirection, FlexWrap, Justify,
+    LayoutError, LayoutRect, LayoutStyle, Position, Size,
+};
 
 #[cfg(feature = "macros")]
 pub use zberg_macros::view;

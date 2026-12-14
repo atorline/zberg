@@ -7,8 +7,11 @@ description = "Core reactive tree, signals, and scopes for Zberg, a native Rust 
 repository.workspace = true
 
 [features]
-default = ["macros"]
+default = ["macros", "text"]
 macros = ["dep:zberg-macros"]
+text = ["dep:cosmic-text"]
 
 [dependencies]
-zberg-macros = { path = "../zberg-macros", version = "0.1.0", optional = true }
+cosmic-text = { version = "0.19.0", optional = true }
+zberg-layout = { version = "0.2.0", path = "../zberg-layout" }
+zberg-macros = { path = "../zberg-macros", version = "0.2.0", optional = true }

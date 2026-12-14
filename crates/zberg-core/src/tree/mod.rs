@@ -8,6 +8,8 @@ pub(crate) use node::{NodeRecord, TextRef, append_child, create_node, detach_loc
 
 use crate::arena::Handle;
 use crate::reactive::runtime::{memo_read, with_rt};
+use crate::text::TextStyle;
+use zberg_layout::{LayoutRect, LayoutStyle};
 
 pub(crate) type NodeId = Handle;
 
@@ -74,4 +76,62 @@ pub fn node_text(element: Element) -> Option<String> {
 
 pub fn node_count() -> usize {
     with_rt(|rt| rt.nodes.borrow().len())
+}
+
+pub(crate) fn set_layout_style(element: Element, style: LayoutStyle) {
+    with_rt(|rt| {
+        rt.styles.borrow_mut().insert(element.0, style);
+    });
+}
+
+#[cfg(feature = "text")]
+pub(crate) fn layout_style(element: Element) -> LayoutStyle {
+    with_rt(|rt| {
+        if let Some(style) = rt.styles.borrow().get(&element.0) {
+            return *style;
+        }
+        fallback_style(node_kind(element))
+    })
+}
+
+#[cfg(feature = "text")]
+fn fallback_style(kind: Option<NodeKind>) -> LayoutStyle {
+    match kind {
+        Some(NodeKind::Column) => LayoutStyle::new().direction(zberg_layout::FlexDirection::Column),
+        _ => LayoutStyle::new(),
+    }
+}
+
+pub(crate) fn set_text_style(element: Element, style: TextStyle) {
+    with_rt(|rt| {
+        rt.text_styles.borrow_mut().insert(element.0, style);
+    });
+}
+
+#[cfg(feature = "text")]
+pub(crate) fn text_style(element: Element) -> TextStyle {
+    with_rt(|rt| {
+        rt.text_styles
+            .borrow()
+            .get(&element.0)
+            .copied()
+            .unwrap_or_default()
+    })
+}
+
+#[cfg(feature = "text")]
+pub(crate) fn set_layout(element: Element, rect: LayoutRect) {
+    with_rt(|rt| {
+        rt.layouts.borrow_mut().insert(element.0, rect);
+    });
+}
+
+#[cfg(feature = "text")]
+pub(crate) fn clear_layouts() {
+    with_rt(|rt| rt.layouts.borrow_mut().clear());
+}
+
+/// Computed rectangle relative to the parent. Available after `compute_layout`.
+pub fn node_layout(element: Element) -> Option<LayoutRect> {
+    with_rt(|rt| rt.layouts.borrow().get(&element.0).copied())
 }
