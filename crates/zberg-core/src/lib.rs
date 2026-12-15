@@ -45,9 +45,11 @@ pub use scope::{Scope, create_scope, current_scope, dispose_scope, with_scope};
 #[cfg(feature = "text")]
 pub use text::TextEngine;
 pub use text::TextStyle;
+#[cfg(feature = "text")]
+pub use tree::node_text_style;
 pub use tree::{
     Element, NodeKind, absolute_rect, children, node_count, node_kind, node_layout, node_style,
-    node_text, node_text_style,
+    node_text,
 };
 pub use view::{Container, TextSource, column, portal, row, spacer, stack, text, text_with_style};
 pub use widgets::{ListWidget, Overlay};

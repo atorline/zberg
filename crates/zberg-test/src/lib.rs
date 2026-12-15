@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use zberg_core::scope::{Scope, create_scope, dispose_scope, with_scope};
 use zberg_core::tree::{Element, children, node_kind, node_text};
+use zberg_core::{Signal, signal};
 
 /// Install with `#[global_allocator]` in the test binary that needs leak checks.
 pub struct CountingAlloc;
@@ -118,5 +119,96 @@ mod tests {
         assert!(app.find_text("world").is_some());
         assert_eq!(app.texts(), vec!["hello".to_string(), "world".to_string()]);
         app.dispose();
+    }
+}
+
+/// Rebuild-on-change harness: disposes the previous scope and rebuilds the view.
+/// External state (signals created outside the view) survives rebuilds.
+pub struct Harness {
+    build: Box<dyn Fn() -> Element>,
+    current: Option<(Scope, Element)>,
+    rebuilds: usize,
+}
+
+impl Harness {
+    pub fn new(build: impl Fn() -> Element + 'static) -> Self {
+        let mut harness = Self {
+            build: Box::new(build),
+            current: None,
+            rebuilds: 0,
+        };
+        harness.rebuild();
+        harness
+    }
+
+    pub fn rebuild(&mut self) {
+        if let Some((scope, _)) = self.current.take() {
+            dispose_scope(scope);
+        }
+        let scope = create_scope();
+        let root = with_scope(scope, || (self.build)());
+        self.current = Some((scope, root));
+        self.rebuilds += 1;
+    }
+
+    pub fn root(&self) -> Option<Element> {
+        self.current.as_ref().map(|(_, root)| *root)
+    }
+
+    pub fn rebuilds(&self) -> usize {
+        self.rebuilds
+    }
+
+    pub fn dispose(mut self) {
+        if let Some((scope, _)) = self.current.take() {
+            dispose_scope(scope);
+        }
+    }
+}
+
+/// Create an external signal that survives view rebuilds.
+pub fn external_signal<T: 'static>(value: T) -> Signal<T> {
+    signal(value)
+}
+
+#[cfg(test)]
+mod rebuild_tests {
+    use super::*;
+    use zberg_core::diagnostics::stats;
+    use zberg_core::{children, column, node_text, text};
+
+    #[test]
+    fn rebuild_swaps_view_and_disposes_previous_scope() {
+        let open = external_signal(false);
+        let flag = open.read_only();
+        let build = move || {
+            let label = if flag.get() { "overlay" } else { "main" };
+            column().child(text(label)).build()
+        };
+        let mut harness = Harness::new(build);
+        let root = harness.root().unwrap();
+        assert_eq!(node_text(children(root)[0]).as_deref(), Some("main"));
+
+        open.set(true);
+        harness.rebuild();
+        let root = harness.root().unwrap();
+        assert_eq!(node_text(children(root)[0]).as_deref(), Some("overlay"));
+        assert_eq!(harness.rebuilds(), 2);
+        harness.dispose();
+    }
+
+    #[test]
+    fn repeated_rebuilds_do_not_grow_live_nodes() {
+        let build = || column().child(text("row")).build();
+        let mut harness = Harness::new(build);
+        for _ in 0..5 {
+            harness.rebuild();
+        }
+        let baseline = stats().nodes;
+        for _ in 0..200 {
+            harness.rebuild();
+        }
+        assert_eq!(stats().nodes, baseline, "old scopes must be disposed");
+        harness.dispose();
     }
 }

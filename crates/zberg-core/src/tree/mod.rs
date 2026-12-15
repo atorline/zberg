@@ -152,6 +152,7 @@ pub fn node_style(element: Element) -> Option<Style> {
 }
 
 /// Typography stored on a text node.
+#[cfg(feature = "text")]
 pub fn node_text_style(element: Element) -> crate::text::TextStyle {
     text_style(element)
 }
