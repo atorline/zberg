@@ -82,6 +82,7 @@ pub(crate) struct Runtime {
     pending_effects: RefCell<Vec<EffectId>>,
     batch_depth: Cell<u32>,
     flushing: Cell<bool>,
+    dirty_frame: Cell<bool>,
     pub current_scope: Cell<Handle>,
 }
 
@@ -110,6 +111,7 @@ impl Runtime {
             pending_effects: RefCell::new(Vec::new()),
             batch_depth: Cell::new(0),
             flushing: Cell::new(false),
+            dirty_frame: Cell::new(false),
             current_scope: Cell::new(root),
         }
     }
@@ -408,6 +410,7 @@ pub(crate) fn signal_write<T: 'static>(id: SignalId, f: impl FnOnce(&mut T)) {
     slot.version.set(slot.version.get().wrapping_add(1));
     let subscribers = slot.subscribers.borrow().clone();
     with_rt(|rt| {
+        rt.dirty_frame.set(true);
         for who in subscribers {
             rt.mark_dirty(who);
         }
@@ -518,6 +521,10 @@ pub(crate) fn untrack<R>(f: impl FnOnce() -> R) -> R {
     set_current(None);
     let _restore = Restore(previous);
     f()
+}
+
+pub(crate) fn take_dirty() -> bool {
+    with_rt(|rt| rt.dirty_frame.replace(false))
 }
 
 pub(crate) fn maybe_flush() {

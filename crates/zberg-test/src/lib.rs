@@ -149,6 +149,18 @@ impl Harness {
         let root = with_scope(scope, || (self.build)());
         self.current = Some((scope, root));
         self.rebuilds += 1;
+        let _ = zberg_core::take_dirty();
+    }
+
+    /// One application frame: rebuild only if a signal changed since the last
+    /// frame. Returns true when a rebuild happened.
+    pub fn frame(&mut self) -> bool {
+        if zberg_core::take_dirty() {
+            self.rebuild();
+            true
+        } else {
+            false
+        }
     }
 
     pub fn root(&self) -> Option<Element> {
@@ -210,5 +222,34 @@ mod rebuild_tests {
         }
         assert_eq!(stats().nodes, baseline, "old scopes must be disposed");
         harness.dispose();
+    }
+}
+
+#[cfg(test)]
+mod frame_tests {
+    use super::*;
+    use zberg_core::{children, column, node_text, text};
+
+    fn root_text(harness: &Harness) -> String {
+        node_text(children(harness.root().unwrap())[0]).unwrap()
+    }
+
+    #[test]
+    fn frame_rebuilds_only_after_signal_writes() {
+        let count = external_signal(0u32);
+        let read = count.read_only();
+        let mut harness =
+            Harness::new(move || column().child(text(format!("v{}", read.get()))).build());
+        assert_eq!(root_text(&harness), "v0");
+        assert!(!harness.frame(), "no write, no rebuild");
+
+        count.set(1);
+        assert!(harness.frame());
+        assert_eq!(root_text(&harness), "v1");
+        assert_eq!(harness.rebuilds(), 2);
+
+        count.set(1);
+        assert!(harness.frame());
+        assert!(!harness.frame(), "flag cleared after rebuild");
     }
 }

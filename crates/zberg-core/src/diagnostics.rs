@@ -12,3 +12,9 @@ pub struct Stats {
 pub fn stats() -> Stats {
     crate::reactive::runtime::with_rt(|rt| rt.stats())
 }
+
+/// Returns true if any signal was written since the last call, clearing the flag.
+/// The app loop uses this to decide whether to rebuild the view once per frame.
+pub fn take_dirty() -> bool {
+    crate::reactive::runtime::take_dirty()
+}

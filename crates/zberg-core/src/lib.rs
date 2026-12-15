@@ -35,6 +35,7 @@ pub mod tree;
 pub mod view;
 pub mod widgets;
 
+pub use diagnostics::take_dirty;
 pub use events::dispatch_click;
 pub use input::{FocusKey, FocusManager, TextEdit};
 #[cfg(feature = "text")]
