@@ -633,6 +633,7 @@ dependencies = [
  "tiny-skia",
  "zberg-core",
  "zberg-style",
+ "zberg-test",
 ]
 
 [[package]]
