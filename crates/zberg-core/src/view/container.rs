@@ -1,8 +1,9 @@
 //! Layout containers. Layout itself arrives in M2.
 
 use crate::tree::{
-    Element, NodeKind, append_child, create_node, set_layout_style, set_visual_style,
+    Element, NodeKind, append_child, create_node, set_handler, set_layout_style, set_visual_style,
 };
+use std::rc::Rc;
 use zberg_layout::{FlexDirection, LayoutStyle};
 use zberg_style::{LayoutDelta, Style};
 
@@ -12,6 +13,7 @@ pub struct Container {
     children: Vec<Element>,
     style: Option<LayoutStyle>,
     visual: Option<Style>,
+    click: Option<Rc<dyn Fn()>>,
 }
 
 impl Container {
@@ -21,6 +23,7 @@ impl Container {
             children: Vec::new(),
             style: None,
             visual: None,
+            click: None,
         }
     }
 
@@ -54,6 +57,12 @@ impl Container {
         self
     }
 
+    /// Attach a click handler. Events arrive through `dispatch_click`.
+    pub fn on_click(mut self, handler: impl Fn() + 'static) -> Self {
+        self.click = Some(Rc::new(handler));
+        self
+    }
+
     /// Override the main axis direction set by the container kind.
     pub fn direction(mut self, direction: FlexDirection) -> Self {
         let mut style = self.style.take().unwrap_or_else(|| self.default_style());
@@ -79,6 +88,9 @@ impl Container {
         set_layout_style(element, style);
         if let Some(visual) = self.visual {
             set_visual_style(element, visual);
+        }
+        if let Some(click) = self.click {
+            set_handler(element, click);
         }
         for child in self.children {
             append_child(element, child);

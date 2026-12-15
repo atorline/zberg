@@ -77,6 +77,7 @@ pub(crate) struct Runtime {
     pub text_styles: RefCell<HashMap<Handle, TextStyle>>,
     pub layouts: RefCell<HashMap<Handle, LayoutRect>>,
     pub visual_styles: RefCell<HashMap<Handle, Style>>,
+    pub handlers: RefCell<HashMap<Handle, Rc<dyn Fn()>>>,
     pending_memos: RefCell<Vec<MemoId>>,
     pending_effects: RefCell<Vec<EffectId>>,
     batch_depth: Cell<u32>,
@@ -104,6 +105,7 @@ impl Runtime {
             text_styles: RefCell::new(HashMap::new()),
             layouts: RefCell::new(HashMap::new()),
             visual_styles: RefCell::new(HashMap::new()),
+            handlers: RefCell::new(HashMap::new()),
             pending_memos: RefCell::new(Vec::new()),
             pending_effects: RefCell::new(Vec::new()),
             batch_depth: Cell::new(0),
@@ -226,6 +228,7 @@ impl Runtime {
                 self.text_styles.borrow_mut().remove(&id);
                 self.layouts.borrow_mut().remove(&id);
                 self.visual_styles.borrow_mut().remove(&id);
+                self.handlers.borrow_mut().remove(&id);
             }
         }
     }

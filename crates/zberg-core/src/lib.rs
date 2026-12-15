@@ -23,6 +23,7 @@
 mod arena;
 
 pub mod diagnostics;
+pub mod events;
 pub mod input;
 #[cfg(feature = "text")]
 pub mod layout;
@@ -33,6 +34,7 @@ pub mod text;
 pub mod tree;
 pub mod view;
 
+pub use events::dispatch_click;
 pub use input::{FocusKey, FocusManager, TextEdit};
 #[cfg(feature = "text")]
 pub use layout::compute_layout;
@@ -43,8 +45,8 @@ pub use scope::{Scope, create_scope, current_scope, dispose_scope, with_scope};
 pub use text::TextEngine;
 pub use text::TextStyle;
 pub use tree::{
-    Element, NodeKind, children, node_count, node_kind, node_layout, node_style, node_text,
-    node_text_style,
+    Element, NodeKind, absolute_rect, children, node_count, node_kind, node_layout, node_style,
+    node_text, node_text_style,
 };
 pub use view::{Container, TextSource, column, row, spacer, stack, text, text_with_style};
 pub use zberg_layout::{

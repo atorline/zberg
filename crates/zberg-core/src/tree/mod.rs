@@ -152,3 +152,44 @@ pub fn node_style(element: Element) -> Option<Style> {
 pub fn node_text_style(element: Element) -> crate::text::TextStyle {
     text_style(element)
 }
+
+pub(crate) fn parent_of(element: Element) -> Option<Element> {
+    with_rt(|rt| {
+        rt.nodes
+            .borrow()
+            .get(element.0)
+            .ok()
+            .and_then(|node| node.parent)
+            .map(Element::from_id)
+    })
+}
+
+/// Absolute rectangle in root coordinates. `node_layout` is parent-relative.
+pub fn absolute_rect(element: Element) -> Option<LayoutRect> {
+    let own = node_layout(element)?;
+    let mut x = own.x;
+    let mut y = own.y;
+    let mut parent = parent_of(element);
+    while let Some(current) = parent {
+        let rect = node_layout(current)?;
+        x += rect.x;
+        y += rect.y;
+        parent = parent_of(current);
+    }
+    Some(LayoutRect {
+        x,
+        y,
+        width: own.width,
+        height: own.height,
+    })
+}
+
+pub(crate) fn set_handler(element: Element, handler: std::rc::Rc<dyn Fn()>) {
+    with_rt(|rt| {
+        rt.handlers.borrow_mut().insert(element.0, handler);
+    });
+}
+
+pub(crate) fn handler_of(element: Element) -> Option<std::rc::Rc<dyn Fn()>> {
+    with_rt(|rt| rt.handlers.borrow().get(&element.0).cloned())
+}
