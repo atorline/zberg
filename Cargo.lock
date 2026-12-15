@@ -595,6 +595,7 @@ version = "0.2.0"
 dependencies = [
  "cosmic-text",
  "unicode-segmentation",
+ "zberg-headless",
  "zberg-layout",
  "zberg-macros",
  "zberg-style",

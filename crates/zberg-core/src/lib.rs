@@ -33,6 +33,7 @@ pub mod scope;
 pub mod text;
 pub mod tree;
 pub mod view;
+pub mod widgets;
 
 pub use events::dispatch_click;
 pub use input::{FocusKey, FocusManager, TextEdit};
@@ -49,6 +50,7 @@ pub use tree::{
     node_text, node_text_style,
 };
 pub use view::{Container, TextSource, column, portal, row, spacer, stack, text, text_with_style};
+pub use widgets::{ListWidget, Overlay};
 pub use zberg_layout::{
     Align, AlignContent, Dimension, Display, EdgeInsets, FlexDirection, FlexWrap, Justify,
     LayoutError, LayoutRect, LayoutStyle, Position, Size,
