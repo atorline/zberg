@@ -26,6 +26,7 @@ pub mod diagnostics;
 pub mod input;
 #[cfg(feature = "text")]
 pub mod layout;
+pub mod list;
 pub mod reactive;
 pub mod scope;
 pub mod text;
@@ -35,6 +36,7 @@ pub mod view;
 pub use input::{FocusKey, FocusManager, TextEdit};
 #[cfg(feature = "text")]
 pub use layout::compute_layout;
+pub use list::{ListStore, ScrollState, VirtualList};
 pub use reactive::{Effect, Memo, ReadSignal, Signal, batch, effect, memo, signal, untrack};
 pub use scope::{Scope, create_scope, current_scope, dispose_scope, with_scope};
 #[cfg(feature = "text")]

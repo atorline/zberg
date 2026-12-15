@@ -3,7 +3,7 @@ name = "zberg-headless"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Headless focus, dialog, and overlay primitives for Zberg. Work in progress."
+description = "Headless overlay stack, popover placement, and menu state for Zberg."
 repository.workspace = true
 
 [dependencies]
