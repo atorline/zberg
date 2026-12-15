@@ -113,7 +113,10 @@ impl<T: Clone + 'static> ListStore<T> {
     /// Replace contents by key. Existing keys are updated in place; new keys
     /// get fresh signals; missing keys are dropped.
     pub fn replace(&self, values: Vec<T>) {
-        let old = self.inner.borrow_mut().items.drain(..).collect::<Vec<_>>();
+        let old = {
+            let mut inner = self.inner.borrow_mut();
+            std::mem::take(&mut inner.items)
+        };
         let mut existing: HashMap<u64, Signal<T>> =
             old.into_iter().map(|item| (item.key, item.value)).collect();
 
