@@ -32,6 +32,7 @@ pub enum NodeKind {
     Stack,
     Text,
     Spacer,
+    Portal,
 }
 
 /// Children in document order.
@@ -98,7 +99,9 @@ pub(crate) fn layout_style(element: Element) -> LayoutStyle {
 #[cfg(feature = "text")]
 fn fallback_style(kind: Option<NodeKind>) -> LayoutStyle {
     match kind {
-        Some(NodeKind::Column) => LayoutStyle::new().direction(zberg_layout::FlexDirection::Column),
+        Some(NodeKind::Column | NodeKind::Portal) => {
+            LayoutStyle::new().direction(zberg_layout::FlexDirection::Column)
+        }
         _ => LayoutStyle::new(),
     }
 }

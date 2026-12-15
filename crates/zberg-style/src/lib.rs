@@ -305,6 +305,7 @@ struct Layer {
     line_height: Option<f32>,
     weight: Option<u16>,
     opacity: Option<f32>,
+    clip: bool,
 }
 
 impl Layer {
@@ -357,6 +358,9 @@ impl Layer {
         if let Some(value) = other.opacity {
             self.opacity = Some(value);
         }
+        if other.clip {
+            self.clip = true;
+        }
     }
 
     fn layout(&self) -> LayoutDelta {
@@ -390,6 +394,7 @@ pub struct ResolvedStyle {
     pub line_height: f32,
     pub weight: u16,
     pub opacity: f32,
+    pub clip: bool,
 }
 
 impl Default for ResolvedStyle {
@@ -403,6 +408,7 @@ impl Default for ResolvedStyle {
             line_height: 20.0,
             weight: 400,
             opacity: 1.0,
+            clip: false,
         }
     }
 }
@@ -491,6 +497,7 @@ impl Style {
             line_height,
             weight: layer.weight.unwrap_or(400),
             opacity: layer.opacity.unwrap_or(1.0),
+            clip: layer.clip,
         }
     }
 }
@@ -656,6 +663,10 @@ fn parse_class(class: &str, layer: &mut Layer) -> Result<(), ParseError> {
             "bold" => 700,
             _ => return Err(ParseError::new(class, "unknown font weight")),
         });
+        return Ok(());
+    }
+    if class == "overflow-hidden" {
+        layer.clip = true;
         return Ok(());
     }
     if let Some(value) = class.strip_prefix("opacity-") {

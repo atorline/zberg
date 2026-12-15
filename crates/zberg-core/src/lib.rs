@@ -48,7 +48,7 @@ pub use tree::{
     Element, NodeKind, absolute_rect, children, node_count, node_kind, node_layout, node_style,
     node_text, node_text_style,
 };
-pub use view::{Container, TextSource, column, row, spacer, stack, text, text_with_style};
+pub use view::{Container, TextSource, column, portal, row, spacer, stack, text, text_with_style};
 pub use zberg_layout::{
     Align, AlignContent, Dimension, Display, EdgeInsets, FlexDirection, FlexWrap, Justify,
     LayoutError, LayoutRect, LayoutStyle, Position, Size,

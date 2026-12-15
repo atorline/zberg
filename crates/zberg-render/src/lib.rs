@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use cosmic_text::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping, SwashCache, SwashContent};
 use tiny_skia::{
-    BlendMode, Color as SkColor, FillRule, Paint, PathBuilder, Pixmap, Rect as SkRect, Stroke,
-    Transform,
+    BlendMode, Color as SkColor, FillRule, Paint, PathBuilder, Pixmap, PixmapPaint, Rect as SkRect,
+    Stroke, Transform,
 };
 use zberg_core::{
     Element, NodeKind, TextStyle, children, node_kind, node_layout, node_style, node_text,
@@ -89,6 +89,22 @@ impl Renderer {
             None,
             scale,
         );
+        let mut portals = Vec::new();
+        collect_portals(root, &mut portals);
+        for portal in portals {
+            for child in children(portal) {
+                self.render_element(
+                    &mut pixmap,
+                    child,
+                    0.0,
+                    0.0,
+                    theme,
+                    &options.states,
+                    None,
+                    scale,
+                );
+            }
+        }
         pixmap
     }
 
@@ -104,6 +120,9 @@ impl Renderer {
         inherited_text: Option<Color>,
         scale: f32,
     ) {
+        if node_kind(element) == Some(NodeKind::Portal) {
+            return;
+        }
         let Some(rect) = node_layout(element) else {
             return;
         };
@@ -152,6 +171,34 @@ impl Renderer {
             );
         }
 
+        let clip = resolved.map(|style| style.clip).unwrap_or(false);
+        if clip && rect.width > 0.0 && rect.height > 0.0 {
+            let cw = (rect.width * scale).ceil().max(1.0) as u32;
+            let ch = (rect.height * scale).ceil().max(1.0) as u32;
+            if let Some(mut layer) = Pixmap::new(cw, ch) {
+                for child in children(element) {
+                    self.render_element(
+                        &mut layer,
+                        child,
+                        -x,
+                        -y,
+                        theme,
+                        states,
+                        Some(text_color),
+                        scale,
+                    );
+                }
+                pixmap.draw_pixmap(
+                    (x * scale).round() as i32,
+                    (y * scale).round() as i32,
+                    layer.as_ref(),
+                    &PixmapPaint::default(),
+                    Transform::identity(),
+                    None,
+                );
+                return;
+            }
+        }
         for child in children(element) {
             self.render_element(pixmap, child, x, y, theme, states, Some(text_color), scale);
         }
@@ -196,6 +243,16 @@ impl Renderer {
                 blit_glyph(pixmap, gx, gy, image, color, opacity);
             }
         }
+    }
+}
+
+fn collect_portals(element: Element, out: &mut Vec<Element>) {
+    if node_kind(element) == Some(NodeKind::Portal) {
+        out.push(element);
+        return;
+    }
+    for child in children(element) {
+        collect_portals(child, out);
     }
 }
 
