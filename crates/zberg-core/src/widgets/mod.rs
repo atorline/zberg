@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use zberg_headless::{OverlayId, OverlayStack};
+use zberg_headless::{MenuState, OverlayId, OverlayStack};
 
 use crate::events::Key;
 use crate::input::TextEdit;
@@ -201,7 +201,15 @@ impl Overlay {
             return main;
         }
         let overlay_element = overlay(self);
-        column().child(main).child(portal(overlay_element)).build()
+        let dialog = self.clone();
+        let wrapped = column()
+            .on_key(move |key| match key {
+                Key::Escape => dialog.escape(),
+                _ => false,
+            })
+            .child(overlay_element)
+            .build();
+        column().child(main).child(portal(wrapped)).build()
     }
 }
 
@@ -275,5 +283,87 @@ fn handle_key(edit: &mut TextEdit, key: Key) -> bool {
             true
         }
         _ => false,
+    }
+}
+
+/// Keyboard and click driven menu backed by `MenuState`. `view()` renders rows
+/// and an `on_key` handler for Up/Down/Enter/Escape.
+#[derive(Clone)]
+pub struct MenuWidget {
+    state: Rc<RefCell<MenuState>>,
+    items: Vec<String>,
+}
+
+impl MenuWidget {
+    pub fn new(items: Vec<String>) -> Self {
+        let count = items.len();
+        Self {
+            state: Rc::new(RefCell::new(MenuState::new(count))),
+            items,
+        }
+    }
+
+    pub fn open(&self) {
+        self.state.borrow_mut().open();
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.state.borrow().is_open()
+    }
+
+    pub fn active(&self) -> Option<usize> {
+        self.state.borrow().active()
+    }
+
+    pub fn view(&self, on_select: impl Fn(usize) + 'static) -> Element {
+        let on_select: Rc<dyn Fn(usize)> = Rc::new(on_select);
+        let key_state = self.state.clone();
+        let enter_select = on_select.clone();
+        let mut root = column()
+            .class("bg-surface-raised border border-strong rounded-md p-1 gap-1")
+            .on_key(move |key| match key {
+                Key::Down => {
+                    key_state.borrow_mut().next();
+                    true
+                }
+                Key::Up => {
+                    key_state.borrow_mut().prev();
+                    true
+                }
+                Key::Enter => {
+                    let selected = key_state.borrow_mut().select();
+                    if let Some(index) = selected {
+                        enter_select(index);
+                    }
+                    selected.is_some()
+                }
+                Key::Escape => {
+                    key_state.borrow_mut().close();
+                    true
+                }
+                _ => false,
+            });
+        let active = self.active();
+        for (index, label) in self.items.iter().enumerate() {
+            let class = if Some(index) == active {
+                "bg-accent text-inverse rounded-sm px-2"
+            } else {
+                "bg-surface-raised text-default px-2"
+            };
+            let state = self.state.clone();
+            let callback = on_select.clone();
+            let row = column()
+                .style(LayoutStyle::new().height(28.0))
+                .class(class)
+                .on_click(move || {
+                    if let Some(selected) = state.borrow_mut().activate(index) {
+                        callback(selected);
+                    }
+                })
+                .child(text(label.clone()))
+                .build();
+            root = root.child(row);
+        }
+        root.build()
     }
 }

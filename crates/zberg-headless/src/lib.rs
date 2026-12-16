@@ -215,6 +215,16 @@ impl MenuState {
         self.active = None;
     }
 
+    /// Activate a specific item and close; returns the index when valid.
+    pub fn activate(&mut self, index: usize) -> Option<usize> {
+        if index < self.count {
+            self.active = None;
+            Some(index)
+        } else {
+            None
+        }
+    }
+
     pub fn set_count(&mut self, count: usize) {
         self.count = count;
         if count == 0 {

@@ -62,3 +62,50 @@ fn key_bubbles_when_child_returns_false() {
     assert_eq!(hits.get(), 1);
     assert!(!dispatch_key(nodes[0], Key::Escape));
 }
+
+#[test]
+fn menu_widget_navigates_and_selects_with_keys() {
+    use std::cell::RefCell;
+    use zberg_core::MenuWidget;
+
+    let menu = MenuWidget::new(vec!["One".into(), "Two".into(), "Three".into()]);
+    menu.open();
+    let picked: Rc<RefCell<Option<usize>>> = Rc::new(RefCell::new(None));
+    let slot = picked.clone();
+    let root = menu.view(move |index| *slot.borrow_mut() = Some(index));
+    let target = focusables(root)[0];
+
+    assert!(dispatch_key(target, Key::Down));
+    assert_eq!(menu.active(), Some(1));
+    assert!(dispatch_key(target, Key::Enter));
+    assert_eq!(*picked.borrow(), Some(1));
+    assert!(!menu.is_open());
+
+    menu.open();
+    assert!(dispatch_key(target, Key::Escape));
+    assert!(!menu.is_open());
+}
+
+#[test]
+fn overlay_escape_closes_through_view_key_handler() {
+    use zberg_core::Overlay;
+
+    let dialog = Overlay::new(7);
+    dialog.open();
+    let root = dialog.view(
+        || {
+            column()
+                .style(LayoutStyle::new().size(100.0, 100.0))
+                .build()
+        },
+        |_| {
+            column()
+                .style(LayoutStyle::new().size(50.0, 50.0))
+                .child(text("dialog"))
+                .build()
+        },
+    );
+    let target = focusables(root)[0];
+    assert!(dispatch_key(target, Key::Escape));
+    assert!(!dialog.is_open().get());
+}

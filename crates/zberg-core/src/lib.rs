@@ -54,7 +54,7 @@ pub use tree::{
     node_text,
 };
 pub use view::{Container, TextSource, column, portal, row, spacer, stack, text, text_with_style};
-pub use widgets::{ListWidget, Overlay, TextInput};
+pub use widgets::{ListWidget, MenuWidget, Overlay, TextInput};
 pub use zberg_layout::{
     Align, AlignContent, Dimension, Display, EdgeInsets, FlexDirection, FlexWrap, Justify,
     LayoutError, LayoutRect, LayoutStyle, Position, Size,
