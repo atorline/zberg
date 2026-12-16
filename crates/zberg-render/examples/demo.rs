@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use zberg_core::{
@@ -15,7 +15,7 @@ fn frame(
     renderer: &mut Renderer,
     theme: &Theme,
     name: &str,
-    out: &PathBuf,
+    out: &Path,
 ) {
     let root = harness.root().unwrap();
     compute_layout(root, Size::new(200.0, 140.0), engine).unwrap();
