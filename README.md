@@ -17,6 +17,7 @@ Status: **M1**. The reactive core and retained tree work; layout, rendering, inp
 | `zberg-headless` | focus, dialog, overlay primitives | M5 |
 | `zberg-kit` | component kit | M6 |
 | `zberg-render` | CPU dev renderer, golden images | M2/M4 |
+| `zberg-shell` | minimal winit + softbuffer window shell | M7a |
 
 ## Quick start
 

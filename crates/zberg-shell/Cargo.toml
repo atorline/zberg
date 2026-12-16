@@ -1,0 +1,17 @@
+[package]
+name = "zberg-shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Minimal window shell for Zberg: winit + softbuffer presenting zberg-render."
+repository.workspace = true
+
+[dependencies]
+winit = "0.30"
+softbuffer = "0.4"
+zberg-core = { path = "../zberg-core", version = "0.2.0" }
+zberg-render = { path = "../zberg-render", version = "0.2.0" }
+zberg-style = { path = "../zberg-style", version = "0.2.0" }
+
+[dev-dependencies]
+zberg-test = { path = "../zberg-test" }
