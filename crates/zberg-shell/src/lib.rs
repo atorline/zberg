@@ -14,8 +14,8 @@ use winit::event::{ElementState, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 use zberg_core::{
-    Element, Scope, Size, TextEngine, compute_layout, create_scope, dispatch_click, dispose_scope,
-    with_scope,
+    Element, Key, Scope, Size, TextEngine, compute_layout, create_scope, dispatch_click,
+    dispatch_key, dispose_scope, focusables, hit_test, parent, with_scope,
 };
 use zberg_render::{RenderOptions, Renderer};
 use zberg_style::Theme;
@@ -55,6 +55,8 @@ pub fn run(
         current: None,
         cursor: (0.0, 0.0),
         scale: 1.0,
+        focused: None,
+        focusables: Vec::new(),
     };
     event_loop.run_app(&mut app)?;
     Ok(())
@@ -70,6 +72,8 @@ struct App {
     current: Option<(Scope, Element)>,
     cursor: (f64, f64),
     scale: f32,
+    focused: Option<Element>,
+    focusables: Vec<Element>,
 }
 
 impl App {
@@ -95,6 +99,13 @@ impl App {
         let Some(root) = self.rebuild() else {
             return;
         };
+        self.focusables = focusables(root);
+        if self
+            .focused
+            .is_none_or(|focused| !self.focusables.contains(&focused))
+        {
+            self.focused = self.focusables.first().copied();
+        }
         if compute_layout(root, Size::new(logical.0, logical.1), &mut self.engine).is_err() {
             return;
         }
@@ -158,13 +169,51 @@ impl ApplicationHandler for App {
                 button: MouseButton::Left,
                 ..
             } => {
-                if let Some((_, root)) = &self.current {
-                    let root = *root;
-                    if dispatch_click(root, self.cursor.0 as f32, self.cursor.1 as f32)
+                if let Some(root) = self.current.as_ref().map(|(_, root)| *root) {
+                    let (x, y) = (self.cursor.0 as f32, self.cursor.1 as f32);
+                    if let Some(mut hit) = hit_test(root, x, y) {
+                        loop {
+                            if self.focusables.contains(&hit) {
+                                self.focused = Some(hit);
+                                break;
+                            }
+                            match parent(hit) {
+                                Some(up) => hit = up,
+                                None => break,
+                            }
+                        }
+                    }
+                    if dispatch_click(root, x, y)
                         && let Some(window) = &self.window
                     {
                         window.request_redraw();
                     }
+                }
+            }
+            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
+                let Some(key) = map_key(&event.logical_key) else {
+                    return;
+                };
+                if key == Key::Tab {
+                    if !self.focusables.is_empty() {
+                        let next = self
+                            .focusables
+                            .iter()
+                            .position(|focused| Some(*focused) == self.focused)
+                            .map(|index| (index + 1) % self.focusables.len())
+                            .unwrap_or(0);
+                        self.focused = Some(self.focusables[next]);
+                        if let Some(window) = &self.window {
+                            window.request_redraw();
+                        }
+                    }
+                    return;
+                }
+                if let Some(target) = self.focused
+                    && dispatch_key(target, key)
+                    && let Some(window) = &self.window
+                {
+                    window.request_redraw();
                 }
             }
             WindowEvent::RedrawRequested => self.draw(),
@@ -178,5 +227,23 @@ impl ApplicationHandler for App {
         {
             window.request_redraw();
         }
+    }
+}
+
+fn map_key(key: &winit::keyboard::Key) -> Option<Key> {
+    use winit::keyboard::{Key as WinitKey, NamedKey};
+    match key {
+        WinitKey::Named(NamedKey::Enter) => Some(Key::Enter),
+        WinitKey::Named(NamedKey::Space) => Some(Key::Space),
+        WinitKey::Named(NamedKey::Escape) => Some(Key::Escape),
+        WinitKey::Named(NamedKey::Backspace) => Some(Key::Backspace),
+        WinitKey::Named(NamedKey::Delete) => Some(Key::Delete),
+        WinitKey::Named(NamedKey::ArrowLeft) => Some(Key::Left),
+        WinitKey::Named(NamedKey::ArrowRight) => Some(Key::Right),
+        WinitKey::Named(NamedKey::Home) => Some(Key::Home),
+        WinitKey::Named(NamedKey::End) => Some(Key::End),
+        WinitKey::Named(NamedKey::Tab) => Some(Key::Tab),
+        WinitKey::Character(text) => text.chars().next().map(Key::Char),
+        _ => None,
     }
 }

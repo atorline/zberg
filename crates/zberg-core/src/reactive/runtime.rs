@@ -14,6 +14,7 @@ use zberg_style::Style;
 pub(crate) type SignalId = Handle;
 pub(crate) type MemoId = Handle;
 pub(crate) type EffectId = Handle;
+pub(crate) type KeyHandler = Rc<dyn Fn(crate::events::Key) -> bool>;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum CompRef {
@@ -78,6 +79,7 @@ pub(crate) struct Runtime {
     pub layouts: RefCell<HashMap<Handle, LayoutRect>>,
     pub visual_styles: RefCell<HashMap<Handle, Style>>,
     pub handlers: RefCell<HashMap<Handle, Rc<dyn Fn()>>>,
+    pub key_handlers: RefCell<HashMap<Handle, KeyHandler>>,
     pending_memos: RefCell<Vec<MemoId>>,
     pending_effects: RefCell<Vec<EffectId>>,
     batch_depth: Cell<u32>,
@@ -107,6 +109,7 @@ impl Runtime {
             layouts: RefCell::new(HashMap::new()),
             visual_styles: RefCell::new(HashMap::new()),
             handlers: RefCell::new(HashMap::new()),
+            key_handlers: RefCell::new(HashMap::new()),
             pending_memos: RefCell::new(Vec::new()),
             pending_effects: RefCell::new(Vec::new()),
             batch_depth: Cell::new(0),
@@ -231,6 +234,7 @@ impl Runtime {
                 self.layouts.borrow_mut().remove(&id);
                 self.visual_styles.borrow_mut().remove(&id);
                 self.handlers.borrow_mut().remove(&id);
+                self.key_handlers.borrow_mut().remove(&id);
             }
         }
     }

@@ -1,32 +1,48 @@
-//! Minimal pointer dispatch: hit testing against absolute layout rectangles and
-//! bubbling through ancestors. Only click handlers exist; the shell feeds
-//! pointer positions into [`dispatch_click`].
+//! Minimal event dispatch: pointer hit testing and keyboard routing.
+//!
+//! Pointer: deepest handler under the point wins, then bubbles to ancestors.
+//! Portals are checked first. Keyboard: the shell tracks a focused element and
+//! calls `dispatch_key`, which bubbles until a handler returns `true`.
 
-use crate::tree::{Element, NodeKind, absolute_rect, children, handler_of, node_kind};
+use crate::tree::{
+    Element, NodeKind, absolute_rect, children, handler_of, key_handler_of, node_kind,
+    parent_of_public,
+};
 
-/// Deliver a click at root coordinates. The deepest handler under the point
-/// wins; if a node has no handler, the click bubbles to its ancestors.
-/// Portal subtrees are checked after the main tree and are not offset by their
-/// placeholder position.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Key {
+    Char(char),
+    Enter,
+    Space,
+    Escape,
+    Backspace,
+    Delete,
+    Left,
+    Right,
+    Home,
+    End,
+    Tab,
+}
+
 pub fn dispatch_click(root: Element, x: f32, y: f32) -> bool {
     let mut portals = Vec::new();
     collect_portals(root, &mut portals);
     for portal in portals {
         for child in children(portal).into_iter().rev() {
-            if visit(child, x, y) {
+            if visit_click(child, x, y) {
                 return true;
             }
         }
     }
-    visit(root, x, y)
+    visit_click(root, x, y)
 }
 
-fn visit(element: Element, x: f32, y: f32) -> bool {
+fn visit_click(element: Element, x: f32, y: f32) -> bool {
     if node_kind(element) == Some(NodeKind::Portal) {
         return false;
     }
     for child in children(element).into_iter().rev() {
-        if visit(child, x, y) {
+        if visit_click(child, x, y) {
             return true;
         }
     }
@@ -41,7 +57,72 @@ fn visit(element: Element, x: f32, y: f32) -> bool {
     false
 }
 
-fn collect_portals(element: Element, out: &mut Vec<Element>) {
+/// Topmost element under the point, portal subtrees first.
+pub fn hit_test(root: Element, x: f32, y: f32) -> Option<Element> {
+    let mut portals = Vec::new();
+    collect_portals(root, &mut portals);
+    for portal in portals {
+        for child in children(portal).into_iter().rev() {
+            if let Some(hit) = hit_visit(child, x, y) {
+                return Some(hit);
+            }
+        }
+    }
+    hit_visit(root, x, y)
+}
+
+fn hit_visit(element: Element, x: f32, y: f32) -> Option<Element> {
+    if node_kind(element) == Some(NodeKind::Portal) {
+        return None;
+    }
+    for child in children(element).into_iter().rev() {
+        if let Some(hit) = hit_visit(child, x, y) {
+            return Some(hit);
+        }
+    }
+    let rect = absolute_rect(element)?;
+    let inside = x >= rect.x && y >= rect.y && x < rect.x + rect.width && y < rect.y + rect.height;
+    inside.then_some(element)
+}
+
+/// Nodes with a key handler, in document order (portals included at the end).
+pub fn focusables(root: Element) -> Vec<Element> {
+    let mut out = Vec::new();
+    collect_focusables(root, &mut out, false);
+    let mut portals = Vec::new();
+    collect_portals(root, &mut portals);
+    for portal in portals {
+        for child in children(portal) {
+            collect_focusables(child, &mut out, false);
+        }
+    }
+    out
+}
+
+fn collect_focusables(element: Element, out: &mut Vec<Element>, _in_portal: bool) {
+    if key_handler_of(element).is_some() {
+        out.push(element);
+    }
+    for child in children(element) {
+        collect_focusables(child, out, _in_portal);
+    }
+}
+
+/// Deliver a key to `target`, bubbling through ancestors until handled.
+pub fn dispatch_key(target: Element, key: Key) -> bool {
+    let mut current = Some(target);
+    while let Some(element) = current {
+        if let Some(handler) = key_handler_of(element)
+            && handler(key)
+        {
+            return true;
+        }
+        current = parent_of_public(element);
+    }
+    false
+}
+
+pub(crate) fn collect_portals(element: Element, out: &mut Vec<Element>) {
     if node_kind(element) == Some(NodeKind::Portal) {
         out.push(element);
         return;

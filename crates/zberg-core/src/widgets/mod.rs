@@ -6,10 +6,12 @@ use std::rc::Rc;
 
 use zberg_headless::{OverlayId, OverlayStack};
 
+use crate::events::Key;
+use crate::input::TextEdit;
 use crate::list::{ListStore, ScrollState, VirtualList};
 use crate::reactive::{ReadSignal, Signal, signal};
 use crate::tree::Element;
-use crate::view::{column, portal};
+use crate::view::{column, portal, text};
 use zberg_layout::{FlexDirection, LayoutStyle};
 
 /// Windowed fixed-height list. `view()` builds only visible rows; the caller
@@ -200,5 +202,78 @@ impl Overlay {
         }
         let overlay_element = overlay(self);
         column().child(main).child(portal(overlay_element)).build()
+    }
+}
+
+/// Single-line text input on top of `TextEdit`. `view()` renders the buffer
+/// with a caret marker; the shell rebuilds after each handled key.
+#[derive(Clone)]
+pub struct TextInput {
+    edit: Rc<RefCell<TextEdit>>,
+}
+
+impl TextInput {
+    pub fn new(initial: &str) -> Self {
+        Self {
+            edit: Rc::new(RefCell::new(TextEdit::with_text(initial))),
+        }
+    }
+
+    pub fn text(&self) -> String {
+        self.edit.borrow().text().to_owned()
+    }
+
+    pub fn view(&self) -> Element {
+        let state = self.edit.clone();
+        let display = {
+            let edit = self.edit.borrow();
+            let value = edit.text();
+            let cursor = edit.cursor().min(value.len());
+            format!("{}|{}", &value[..cursor], &value[cursor..])
+        };
+        column()
+            .style(LayoutStyle::new().height(32.0))
+            .class("bg-surface-raised border border-strong rounded-md px-2")
+            .on_key(move |key| handle_key(&mut state.borrow_mut(), key))
+            .child(text(display))
+            .build()
+    }
+}
+
+fn handle_key(edit: &mut TextEdit, key: Key) -> bool {
+    match key {
+        Key::Char(character) => {
+            edit.insert(&character.to_string());
+            true
+        }
+        Key::Space => {
+            edit.insert(" ");
+            true
+        }
+        Key::Backspace => {
+            edit.delete_backward();
+            true
+        }
+        Key::Delete => {
+            edit.delete_forward();
+            true
+        }
+        Key::Left => {
+            edit.move_left(false);
+            true
+        }
+        Key::Right => {
+            edit.move_right(false);
+            true
+        }
+        Key::Home => {
+            edit.move_home(false);
+            true
+        }
+        Key::End => {
+            edit.move_end(false);
+            true
+        }
+        _ => false,
     }
 }

@@ -197,3 +197,23 @@ pub(crate) fn set_handler(element: Element, handler: std::rc::Rc<dyn Fn()>) {
 pub(crate) fn handler_of(element: Element) -> Option<std::rc::Rc<dyn Fn()>> {
     with_rt(|rt| rt.handlers.borrow().get(&element.0).cloned())
 }
+
+/// Parent of a node, if it is attached.
+pub fn parent_of_public(element: Element) -> Option<Element> {
+    parent_of(element)
+}
+
+pub(crate) fn set_key_handler(
+    element: Element,
+    handler: std::rc::Rc<dyn Fn(crate::events::Key) -> bool>,
+) {
+    with_rt(|rt| {
+        rt.key_handlers.borrow_mut().insert(element.0, handler);
+    });
+}
+
+pub(crate) fn key_handler_of(
+    element: Element,
+) -> Option<std::rc::Rc<dyn Fn(crate::events::Key) -> bool>> {
+    with_rt(|rt| rt.key_handlers.borrow().get(&element.0).cloned())
+}

@@ -36,7 +36,7 @@ pub mod view;
 pub mod widgets;
 
 pub use diagnostics::take_dirty;
-pub use events::dispatch_click;
+pub use events::{Key, dispatch_click, dispatch_key, focusables, hit_test};
 pub use input::{FocusKey, FocusManager, TextEdit};
 #[cfg(feature = "text")]
 pub use layout::compute_layout;
@@ -48,12 +48,13 @@ pub use text::TextEngine;
 pub use text::TextStyle;
 #[cfg(feature = "text")]
 pub use tree::node_text_style;
+pub use tree::parent_of_public as parent;
 pub use tree::{
     Element, NodeKind, absolute_rect, children, node_count, node_kind, node_layout, node_style,
     node_text,
 };
 pub use view::{Container, TextSource, column, portal, row, spacer, stack, text, text_with_style};
-pub use widgets::{ListWidget, Overlay};
+pub use widgets::{ListWidget, Overlay, TextInput};
 pub use zberg_layout::{
     Align, AlignContent, Dimension, Display, EdgeInsets, FlexDirection, FlexWrap, Justify,
     LayoutError, LayoutRect, LayoutStyle, Position, Size,
