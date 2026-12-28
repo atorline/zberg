@@ -2,13 +2,13 @@
 
 A native Rust UI toolkit by Atorline. Desktop first, no browser, no webview.
 
-Status: **M6 (~90%)** — pre-beta, version 0.2.0 on the workspace. The component kit, facade, and CLI alpha exist and are tested; the production renderer, OS integration, and platform accessibility bridge are M7b work. Not production-ready.
+Status: **M6 (~95%)** — pre-beta. Version **0.2.0 is published on crates.io** (29 Dec 2026) for all ten crates. The component kit, facade, and CLI alpha exist and are tested; the production renderer, OS integration, and platform accessibility bridge are M7b work. Not production-ready.
 
 ## Crates
 
 | crate | role | state |
 |---|---|---|
-| `zberg` | facade: re-exports, prelude, `run`, `run_with` | M6 (~90%) |
+| `zberg` | facade: re-exports, prelude, `run`, `run_with` | M6, 0.2.0 published |
 | `zberg-core` | signals, memos, scopes, retained tree, layout bridge, input, widgets, a11y semantics | M1–M6 |
 | `zberg-macros` | `view!` proc macro | M1 subset |
 | `zberg-test` | headless harness, counting allocator (`publish = false`) | M1 |
@@ -92,6 +92,7 @@ CI runs the same on Linux and Windows, plus a feature-matrix job, CLI scaffold E
 ```
 crates/            all workspace members
 docs/adr/          architecture decision records
+docs/release.md    release order and publish checklist
 scripts/           publish dry-run and helpers
 plan/              roadmap and milestone plans (project root, outside this repo)
 ```
