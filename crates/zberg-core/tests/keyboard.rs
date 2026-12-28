@@ -4,8 +4,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use zberg_core::{
-    Key, LayoutStyle, Size, TextEngine, TextInput, column, compute_layout, dispatch_key,
-    focusables, text,
+    Key, LayoutStyle, Size, TextEngine, TextInput, column, compute_layout, dispatch_click,
+    dispatch_key, focusables, text,
 };
 
 fn layout(root: zberg_core::Element) {
@@ -108,4 +108,55 @@ fn overlay_escape_closes_through_view_key_handler() {
     let target = focusables(root)[0];
     assert!(dispatch_key(target, Key::Escape));
     assert!(!dialog.is_open().get());
+}
+
+#[test]
+fn shift_selection_then_type_replaces() {
+    let input = TextInput::new("hello");
+    let root = column()
+        .style(LayoutStyle::new().size(300.0, 100.0))
+        .child(input.view())
+        .build();
+    layout(root);
+    let target = focusables(root)[0];
+    assert!(dispatch_key(target, Key::SelectLeft));
+    assert!(dispatch_key(target, Key::SelectLeft));
+    assert!(dispatch_key(target, Key::SelectLeft));
+    assert!(dispatch_key(target, Key::Char('Z')));
+    assert_eq!(input.text(), "heZ");
+}
+
+#[test]
+fn inert_subtree_blocks_clicks_focus_and_keys() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    let clicks = Rc::new(Cell::new(0));
+    let c1 = clicks.clone();
+    let c2 = clicks.clone();
+    let keys = Rc::new(Cell::new(0));
+    let k = keys.clone();
+    let behind = column()
+        .style(LayoutStyle::new().size(100.0, 100.0))
+        .on_click(move || c1.set(c1.get() + 1))
+        .on_key(move |_| {
+            k.set(k.get() + 1);
+            true
+        })
+        .build();
+    let enabled = column()
+        .style(LayoutStyle::new().size(100.0, 100.0))
+        .on_click(move || c2.set(c2.get() + 1))
+        .build();
+    let root = zberg_core::row()
+        .style(LayoutStyle::new().size(200.0, 100.0))
+        .child(column().inert(true).child(behind).build())
+        .child(enabled)
+        .build();
+    layout(root);
+    assert!(!dispatch_click(root, 10.0, 10.0));
+    assert_eq!(clicks.get(), 0);
+    assert!(dispatch_click(root, 150.0, 10.0));
+    assert_eq!(clicks.get(), 1);
+    assert!(focusables(root).is_empty(), "inert keys are not focusable");
 }

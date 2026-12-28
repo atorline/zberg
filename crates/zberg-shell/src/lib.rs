@@ -57,6 +57,7 @@ pub fn run(
         scale: 1.0,
         focused: None,
         focusables: Vec::new(),
+        shift: false,
     };
     event_loop.run_app(&mut app)?;
     Ok(())
@@ -74,6 +75,7 @@ struct App {
     scale: f32,
     focused: Option<Element>,
     focusables: Vec<Element>,
+    shift: bool,
 }
 
 impl App {
@@ -153,6 +155,9 @@ impl ApplicationHandler for App {
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::ModifiersChanged(modifiers) => {
+                self.shift = modifiers.state().shift_key();
+            }
             WindowEvent::Resized(_) => {
                 if let Some(window) = &self.window {
                     window.request_redraw();
@@ -191,16 +196,32 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
-                let Some(key) = map_key(&event.logical_key) else {
+                let Some(mut key) = map_key(&event.logical_key) else {
                     return;
                 };
+                if self.shift {
+                    key = match key {
+                        Key::Left => Key::SelectLeft,
+                        Key::Right => Key::SelectRight,
+                        Key::Home => Key::SelectHome,
+                        Key::End => Key::SelectEnd,
+                        other => other,
+                    };
+                }
                 if key == Key::Tab {
                     if !self.focusables.is_empty() {
+                        let len = self.focusables.len();
                         let next = self
                             .focusables
                             .iter()
                             .position(|focused| Some(*focused) == self.focused)
-                            .map(|index| (index + 1) % self.focusables.len())
+                            .map(|index| {
+                                if self.shift {
+                                    (index + len - 1) % len
+                                } else {
+                                    (index + 1) % len
+                                }
+                            })
                             .unwrap_or(0);
                         self.focused = Some(self.focusables[next]);
                         if let Some(window) = &self.window {

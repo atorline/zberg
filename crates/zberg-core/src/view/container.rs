@@ -1,8 +1,8 @@
 //! Layout containers. Layout itself arrives in M2.
 
 use crate::tree::{
-    Element, NodeKind, append_child, create_node, set_handler, set_key_handler, set_layout_style,
-    set_visual_style,
+    Element, NodeKind, append_child, create_node, set_handler, set_inert, set_key_handler,
+    set_layout_style, set_visual_style,
 };
 use std::rc::Rc;
 use zberg_layout::{FlexDirection, LayoutStyle};
@@ -16,6 +16,7 @@ pub struct Container {
     visual: Option<Style>,
     click: Option<Rc<dyn Fn()>>,
     key: Option<Rc<dyn Fn(crate::events::Key) -> bool>>,
+    inert: bool,
 }
 
 impl Container {
@@ -27,6 +28,7 @@ impl Container {
             visual: None,
             click: None,
             key: None,
+            inert: false,
         }
     }
 
@@ -63,6 +65,12 @@ impl Container {
     /// Attach a click handler. Events arrive through `dispatch_click`.
     pub fn on_click(mut self, handler: impl Fn() + 'static) -> Self {
         self.click = Some(Rc::new(handler));
+        self
+    }
+
+    /// Mark the node and its subtree inert: no pointer hits, no focus, no keys.
+    pub fn inert(mut self, value: bool) -> Self {
+        self.inert = value;
         self
     }
 
@@ -103,6 +111,9 @@ impl Container {
         }
         if let Some(key) = self.key {
             set_key_handler(element, key);
+        }
+        if self.inert {
+            set_inert(element, true);
         }
         for child in self.children {
             append_child(element, child);

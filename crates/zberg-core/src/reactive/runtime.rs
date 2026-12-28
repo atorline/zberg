@@ -2,7 +2,7 @@
 
 use std::any::Any;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::arena::{Arena, Handle};
@@ -80,6 +80,7 @@ pub(crate) struct Runtime {
     pub visual_styles: RefCell<HashMap<Handle, Style>>,
     pub handlers: RefCell<HashMap<Handle, Rc<dyn Fn()>>>,
     pub key_handlers: RefCell<HashMap<Handle, KeyHandler>>,
+    pub inert: RefCell<HashSet<Handle>>,
     pending_memos: RefCell<Vec<MemoId>>,
     pending_effects: RefCell<Vec<EffectId>>,
     batch_depth: Cell<u32>,
@@ -110,6 +111,7 @@ impl Runtime {
             visual_styles: RefCell::new(HashMap::new()),
             handlers: RefCell::new(HashMap::new()),
             key_handlers: RefCell::new(HashMap::new()),
+            inert: RefCell::new(HashSet::new()),
             pending_memos: RefCell::new(Vec::new()),
             pending_effects: RefCell::new(Vec::new()),
             batch_depth: Cell::new(0),
@@ -235,6 +237,7 @@ impl Runtime {
                 self.visual_styles.borrow_mut().remove(&id);
                 self.handlers.borrow_mut().remove(&id);
                 self.key_handlers.borrow_mut().remove(&id);
+                self.inert.borrow_mut().remove(&id);
             }
         }
     }

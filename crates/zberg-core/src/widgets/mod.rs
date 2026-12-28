@@ -200,6 +200,7 @@ impl Overlay {
         if !self.inner.open.get() {
             return main;
         }
+        let main = column().inert(true).child(main).build();
         let overlay_element = overlay(self);
         let dialog = self.clone();
         let wrapped = column()
@@ -272,6 +273,22 @@ fn handle_key(edit: &mut TextEdit, key: Key) -> bool {
         }
         Key::Right => {
             edit.move_right(false);
+            true
+        }
+        Key::SelectLeft => {
+            edit.move_left(true);
+            true
+        }
+        Key::SelectRight => {
+            edit.move_right(true);
+            true
+        }
+        Key::SelectHome => {
+            edit.move_home(true);
+            true
+        }
+        Key::SelectEnd => {
+            edit.move_end(true);
             true
         }
         Key::Home => {

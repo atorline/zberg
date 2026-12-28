@@ -217,3 +217,25 @@ pub(crate) fn key_handler_of(
 ) -> Option<std::rc::Rc<dyn Fn(crate::events::Key) -> bool>> {
     with_rt(|rt| rt.key_handlers.borrow().get(&element.0).cloned())
 }
+
+pub(crate) fn set_inert(element: Element, value: bool) {
+    with_rt(|rt| {
+        if value {
+            rt.inert.borrow_mut().insert(element.0);
+        } else {
+            rt.inert.borrow_mut().remove(&element.0);
+        }
+    });
+}
+
+/// True when this node or any ancestor is inert.
+pub fn is_inert(element: Element) -> bool {
+    let mut current = Some(element);
+    while let Some(node) = current {
+        if with_rt(|rt| rt.inert.borrow().contains(&node.0)) {
+            return true;
+        }
+        current = parent_of(node);
+    }
+    false
+}

@@ -5,7 +5,7 @@
 //! calls `dispatch_key`, which bubbles until a handler returns `true`.
 
 use crate::tree::{
-    Element, NodeKind, absolute_rect, children, handler_of, key_handler_of, node_kind,
+    Element, NodeKind, absolute_rect, children, handler_of, is_inert, key_handler_of, node_kind,
     parent_of_public,
 };
 
@@ -21,6 +21,10 @@ pub enum Key {
     Right,
     Up,
     Down,
+    SelectLeft,
+    SelectRight,
+    SelectHome,
+    SelectEnd,
     Home,
     End,
     Tab,
@@ -40,7 +44,7 @@ pub fn dispatch_click(root: Element, x: f32, y: f32) -> bool {
 }
 
 fn visit_click(element: Element, x: f32, y: f32) -> bool {
-    if node_kind(element) == Some(NodeKind::Portal) {
+    if node_kind(element) == Some(NodeKind::Portal) || is_inert(element) {
         return false;
     }
     for child in children(element).into_iter().rev() {
@@ -74,7 +78,7 @@ pub fn hit_test(root: Element, x: f32, y: f32) -> Option<Element> {
 }
 
 fn hit_visit(element: Element, x: f32, y: f32) -> Option<Element> {
-    if node_kind(element) == Some(NodeKind::Portal) {
+    if node_kind(element) == Some(NodeKind::Portal) || is_inert(element) {
         return None;
     }
     for child in children(element).into_iter().rev() {
@@ -102,6 +106,9 @@ pub fn focusables(root: Element) -> Vec<Element> {
 }
 
 fn collect_focusables(element: Element, out: &mut Vec<Element>, _in_portal: bool) {
+    if is_inert(element) {
+        return;
+    }
     if key_handler_of(element).is_some() {
         out.push(element);
     }
