@@ -232,24 +232,65 @@ impl TextInput {
         self.edit.borrow().text().to_owned()
     }
 
+    pub fn set_text(&self, value: &str) {
+        *self.edit.borrow_mut() = TextEdit::with_text(value);
+    }
+
     pub fn view(&self) -> Element {
-        let state = self.edit.clone();
-        let display = {
-            let edit = self.edit.borrow();
-            let value = edit.text();
-            let cursor = edit.cursor().min(value.len());
-            format!("{}|{}", &value[..cursor], &value[cursor..])
-        };
-        column()
-            .style(LayoutStyle::new().height(32.0))
-            .class("bg-surface-raised border border-strong rounded-md px-2")
-            .on_key(move |key| handle_key(&mut state.borrow_mut(), key))
-            .child(text(display))
-            .build()
+        input_view(&self.edit, 32.0, false)
     }
 }
 
-fn handle_key(edit: &mut TextEdit, key: Key) -> bool {
+/// Multi-line variant of [`TextInput`]; Enter inserts a newline.
+#[derive(Clone)]
+pub struct TextArea {
+    edit: Rc<RefCell<TextEdit>>,
+}
+
+impl TextArea {
+    pub fn new(initial: &str) -> Self {
+        Self {
+            edit: Rc::new(RefCell::new(TextEdit::with_text(initial))),
+        }
+    }
+
+    pub fn text(&self) -> String {
+        self.edit.borrow().text().to_owned()
+    }
+
+    pub fn view(&self) -> Element {
+        input_view(&self.edit, 96.0, true)
+    }
+}
+
+fn input_view(edit: &Rc<RefCell<TextEdit>>, height: f32, multiline: bool) -> Element {
+    let state = edit.clone();
+    let display = text_input_display(edit);
+    let role = if multiline {
+        crate::a11y::Role::MultilineTextInput
+    } else {
+        crate::a11y::Role::TextInput
+    };
+    column()
+        .style(LayoutStyle::new().height(height))
+        .class("bg-surface-raised border border-strong rounded-md px-2")
+        .role(role)
+        .aria_value(display.clone())
+        .on_key(move |key| handle_text_input_key(&mut state.borrow_mut(), key, multiline))
+        .child(text(display))
+        .build()
+}
+
+/// Render an edit buffer with a trailing bar cursor for plain widgets.
+pub fn text_input_display(edit: &Rc<RefCell<TextEdit>>) -> String {
+    let edit = edit.borrow();
+    let value = edit.text();
+    let cursor = edit.cursor().min(value.len());
+    format!("{}|{}", &value[..cursor], &value[cursor..])
+}
+
+/// Shared key mapping for single- and multi-line text inputs.
+pub fn handle_text_input_key(edit: &mut TextEdit, key: Key, multiline: bool) -> bool {
     match key {
         Key::Char(character) => {
             edit.insert(&character.to_string());
@@ -257,6 +298,10 @@ fn handle_key(edit: &mut TextEdit, key: Key) -> bool {
         }
         Key::Space => {
             edit.insert(" ");
+            true
+        }
+        Key::Enter if multiline => {
+            edit.insert("\n");
             true
         }
         Key::Backspace => {

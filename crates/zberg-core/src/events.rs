@@ -4,9 +4,10 @@
 //! Portals are checked first. Keyboard: the shell tracks a focused element and
 //! calls `dispatch_key`, which bubbles until a handler returns `true`.
 
+use crate::a11y::Role;
 use crate::tree::{
-    Element, NodeKind, absolute_rect, children, handler_of, is_inert, key_handler_of, node_kind,
-    parent_of_public,
+    Element, NodeKind, absolute_rect, children, handler_of, is_disabled, is_inert, key_handler_of,
+    node_kind, parent_of_public, role_of,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,7 +45,7 @@ pub fn dispatch_click(root: Element, x: f32, y: f32) -> bool {
 }
 
 fn visit_click(element: Element, x: f32, y: f32) -> bool {
-    if node_kind(element) == Some(NodeKind::Portal) || is_inert(element) {
+    if node_kind(element) == Some(NodeKind::Portal) || is_inert(element) || is_disabled(element) {
         return false;
     }
     for child in children(element).into_iter().rev() {
@@ -78,7 +79,7 @@ pub fn hit_test(root: Element, x: f32, y: f32) -> Option<Element> {
 }
 
 fn hit_visit(element: Element, x: f32, y: f32) -> Option<Element> {
-    if node_kind(element) == Some(NodeKind::Portal) || is_inert(element) {
+    if node_kind(element) == Some(NodeKind::Portal) || is_inert(element) || is_disabled(element) {
         return None;
     }
     for child in children(element).into_iter().rev() {
@@ -106,10 +107,11 @@ pub fn focusables(root: Element) -> Vec<Element> {
 }
 
 fn collect_focusables(element: Element, out: &mut Vec<Element>, _in_portal: bool) {
-    if is_inert(element) {
+    if is_inert(element) || is_disabled(element) {
         return;
     }
-    if key_handler_of(element).is_some() {
+    let interactive_role = role_of(element).is_some_and(Role::is_interactive);
+    if key_handler_of(element).is_some() || interactive_role {
         out.push(element);
     }
     for child in children(element) {
@@ -118,12 +120,25 @@ fn collect_focusables(element: Element, out: &mut Vec<Element>, _in_portal: bool
 }
 
 /// Deliver a key to `target`, bubbling through ancestors until handled.
+///
+/// Roles with a standard activation key get it for free: Enter and Space on a
+/// `Button` invoke its click handler once key handlers decline the event.
 pub fn dispatch_key(target: Element, key: Key) -> bool {
+    if is_inert(target) || is_disabled(target) {
+        return false;
+    }
     let mut current = Some(target);
     while let Some(element) = current {
         if let Some(handler) = key_handler_of(element)
             && handler(key)
         {
+            return true;
+        }
+        if matches!(key, Key::Enter | Key::Space)
+            && role_of(element) == Some(Role::Button)
+            && let Some(click) = handler_of(element)
+        {
+            click();
             return true;
         }
         current = parent_of_public(element);

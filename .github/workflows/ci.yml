@@ -47,3 +47,68 @@ jobs:
 
       - name: Leak test (serial)
         run: cargo test -p zberg-core --test leak -- --test-threads=1
+
+  features:
+    name: feature matrix
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfontconfig1-dev pkg-config \
+            libxkbcommon-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev libxinerama-dev libwayland-dev
+
+      - name: Feature matrix (6 combinations)
+        run: |
+          set -euo pipefail
+          cargo check -p zberg
+          cargo check -p zberg --no-default-features
+          cargo check -p zberg --no-default-features --features style
+          cargo check -p zberg --no-default-features --features headless
+          cargo check -p zberg --no-default-features --features kit
+          cargo check -p zberg --all-features
+          cargo test -p zberg
+
+  cli-e2e:
+    name: cli e2e (new -> cargo check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfontconfig1-dev pkg-config \
+            libxkbcommon-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev libxinerama-dev libwayland-dev
+
+      - name: CLI tests including scaffold E2E
+        run: cargo test -p zberg-cli --test cli -- --ignored --include-ignored
+
+  package:
+    name: publish dry-run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfontconfig1-dev pkg-config \
+            libxkbcommon-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev libxinerama-dev libwayland-dev
+
+      - name: Ordered publish dry-run
+        run: bash scripts/publish-dry-run.sh

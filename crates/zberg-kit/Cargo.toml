@@ -3,7 +3,15 @@ name = "zberg-kit"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Component kit for Zberg. Work in progress."
+description = "Component kit for Zberg: buttons, inputs, toggles, tabs, banners."
 repository.workspace = true
 
 [dependencies]
+zberg-core = { path = "../zberg-core", version = "0.2.0" }
+
+[dev-dependencies]
+zberg-render = { path = "../zberg-render", version = "0.2.0" }
+zberg-style = { path = "../zberg-style", version = "0.2.0" }
+zberg-test = { path = "../zberg-test" }
+zberg-shell = { path = "../zberg-shell", version = "0.2.0" }
+tiny-skia = "0.12"

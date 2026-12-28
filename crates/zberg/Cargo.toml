@@ -3,7 +3,23 @@ name = "zberg"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Native Rust UI toolkit by Atorline. Facade crate; work in progress."
+description = "Native Rust UI toolkit by Atorline. Facade crate: prelude, run loop, and feature-gated re-exports."
 repository.workspace = true
 
+[features]
+default = ["desktop", "style", "kit"]
+desktop = ["dep:zberg-shell"]
+style = ["dep:zberg-style"]
+headless = ["dep:zberg-headless"]
+kit = ["headless", "style", "dep:zberg-kit"]
+
 [dependencies]
+zberg-core = { path = "../zberg-core", version = "0.2.0" }
+zberg-shell = { path = "../zberg-shell", version = "0.2.0", optional = true }
+zberg-style = { path = "../zberg-style", version = "0.2.0", optional = true }
+zberg-headless = { path = "../zberg-headless", version = "0.2.0", optional = true }
+zberg-kit = { path = "../zberg-kit", version = "0.2.0", optional = true }
+
+[dev-dependencies]
+zberg-test = { path = "../zberg-test" }
+zberg-render = { path = "../zberg-render", version = "0.2.0" }

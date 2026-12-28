@@ -192,6 +192,31 @@ impl Theme {
         theme
     }
 
+    /// High-contrast theme: black canvas, white text, yellow accent, cyan focus ring.
+    pub fn high_contrast() -> Self {
+        let mut theme = Self::base();
+        theme.set(Token::Surface, Color::rgb(0, 0, 0));
+        theme.set(Token::SurfaceRaised, Color::rgb(10, 10, 10));
+        theme.set(Token::SurfaceSunken, Color::rgb(0, 0, 0));
+        theme.set(Token::SurfaceHover, Color::rgb(26, 26, 26));
+        theme.set(Token::SurfaceActive, Color::rgb(38, 38, 38));
+        theme.set(Token::Text, Color::rgb(255, 255, 255));
+        theme.set(Token::TextMuted, Color::rgb(224, 224, 224));
+        theme.set(Token::TextSubtle, Color::rgb(192, 192, 192));
+        theme.set(Token::TextInverse, Color::rgb(0, 0, 0));
+        theme.set(Token::Border, Color::rgb(255, 255, 255));
+        theme.set(Token::BorderStrong, Color::rgb(255, 255, 255));
+        theme.set(Token::Accent, Color::rgb(255, 212, 0));
+        theme.set(Token::AccentHover, Color::rgb(255, 225, 77));
+        theme.set(Token::AccentFg, Color::rgb(0, 0, 0));
+        theme.set(Token::Danger, Color::rgb(255, 107, 107));
+        theme.set(Token::Success, Color::rgb(74, 222, 128));
+        theme.set(Token::Warning, Color::rgb(250, 204, 21));
+        theme.set(Token::FocusRing, Color::rgb(0, 229, 255));
+        theme.set(Token::Selection, Color::rgba(0, 229, 255, 40));
+        theme
+    }
+
     pub fn dark() -> Self {
         let mut theme = Self::base();
         theme.set(Token::Surface, Color::rgb(18, 22, 28));
@@ -792,6 +817,7 @@ fn text_token(value: &str) -> Option<Token> {
         "subtle" => Some(Token::TextSubtle),
         "inverse" => Some(Token::TextInverse),
         "accent" => Some(Token::Accent),
+        "accent-fg" => Some(Token::AccentFg),
         "danger" => Some(Token::Danger),
         "success" => Some(Token::Success),
         "warning" => Some(Token::Warning),
@@ -855,4 +881,9 @@ fn levenshtein(a: &str, b: &str) -> usize {
         std::mem::swap(&mut previous, &mut current);
     }
     previous[b_chars.len()]
+}
+
+/// Common style types for applications.
+pub mod prelude {
+    pub use crate::{Color, State, Theme, Token};
 }

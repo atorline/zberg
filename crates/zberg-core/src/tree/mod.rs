@@ -6,6 +6,7 @@ pub(crate) mod node;
 pub use node::NODE_RECORD_SIZE;
 pub(crate) use node::{NodeRecord, TextRef, append_child, create_node, detach_locked};
 
+use crate::a11y::{A11yAttrs, Role};
 use crate::arena::Handle;
 use crate::reactive::runtime::{memo_read, with_rt};
 use crate::text::TextStyle;
@@ -238,4 +239,47 @@ pub fn is_inert(element: Element) -> bool {
         current = parent_of(node);
     }
     false
+}
+
+pub(crate) fn set_disabled(element: Element, value: bool) {
+    with_rt(|rt| {
+        if value {
+            rt.disabled.borrow_mut().insert(element.0);
+        } else {
+            rt.disabled.borrow_mut().remove(&element.0);
+        }
+    });
+}
+
+/// True when this node or any ancestor is disabled.
+pub fn is_disabled(element: Element) -> bool {
+    let mut current = Some(element);
+    while let Some(node) = current {
+        if with_rt(|rt| rt.disabled.borrow().contains(&node.0)) {
+            return true;
+        }
+        current = parent_of(node);
+    }
+    false
+}
+
+pub(crate) fn set_a11y(element: Element, attrs: A11yAttrs) {
+    with_rt(|rt| {
+        rt.a11y.borrow_mut().insert(element.0, attrs);
+    });
+}
+
+/// Accessibility metadata attached to a node, if any.
+pub fn a11y_attrs(element: Element) -> Option<A11yAttrs> {
+    with_rt(|rt| rt.a11y.borrow().get(&element.0).cloned())
+}
+
+/// Semantic role attached to a node, if any.
+pub fn role_of(element: Element) -> Option<Role> {
+    with_rt(|rt| {
+        rt.a11y
+            .borrow()
+            .get(&element.0)
+            .and_then(|attrs| attrs.role)
+    })
 }

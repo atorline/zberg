@@ -29,6 +29,11 @@ impl TextEdit {
         Self::with_text("")
     }
 
+    /// Replace the buffer and place the cursor at the end; clears undo history.
+    pub fn set_text(&mut self, text: impl Into<String>) {
+        *self = Self::with_text(text);
+    }
+
     pub fn with_text(text: impl Into<String>) -> Self {
         let text = text.into();
         let end = text.len();

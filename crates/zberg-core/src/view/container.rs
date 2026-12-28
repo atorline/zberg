@@ -1,8 +1,9 @@
 //! Layout containers. Layout itself arrives in M2.
 
+use crate::a11y::{A11yAttrs, Role};
 use crate::tree::{
-    Element, NodeKind, append_child, create_node, set_handler, set_inert, set_key_handler,
-    set_layout_style, set_visual_style,
+    Element, NodeKind, append_child, create_node, set_a11y, set_disabled, set_handler, set_inert,
+    set_key_handler, set_layout_style, set_visual_style,
 };
 use std::rc::Rc;
 use zberg_layout::{FlexDirection, LayoutStyle};
@@ -17,6 +18,8 @@ pub struct Container {
     click: Option<Rc<dyn Fn()>>,
     key: Option<Rc<dyn Fn(crate::events::Key) -> bool>>,
     inert: bool,
+    disabled: bool,
+    a11y: A11yAttrs,
 }
 
 impl Container {
@@ -29,6 +32,8 @@ impl Container {
             click: None,
             key: None,
             inert: false,
+            disabled: false,
+            a11y: A11yAttrs::default(),
         }
     }
 
@@ -74,6 +79,71 @@ impl Container {
         self
     }
 
+    /// Disable the node and its subtree: still visible and present in the
+    /// accessibility tree, but not clickable, focusable, or keyboard-active.
+    pub fn disabled(mut self, value: bool) -> Self {
+        self.disabled = value;
+        self
+    }
+
+    /// Semantic role for the accessibility tree.
+    pub fn role(mut self, role: Role) -> Self {
+        self.a11y.role = Some(role);
+        self
+    }
+
+    /// Accessible name. Overrides the computed name from descendant text.
+    pub fn aria_label(mut self, label: impl Into<String>) -> Self {
+        self.a11y.label = Some(label.into());
+        self
+    }
+
+    /// Accessible value, e.g. the current text of an input.
+    pub fn aria_value(mut self, value: impl Into<String>) -> Self {
+        self.a11y.value = Some(value.into());
+        self
+    }
+
+    pub fn aria_disabled(mut self, value: bool) -> Self {
+        self.a11y.disabled = value;
+        self
+    }
+
+    pub fn aria_busy(mut self, value: bool) -> Self {
+        self.a11y.busy = value;
+        self
+    }
+
+    pub fn aria_selected(mut self, value: bool) -> Self {
+        self.a11y.selected = value;
+        self
+    }
+
+    pub fn aria_checked(mut self, value: bool) -> Self {
+        self.a11y.checked = Some(value);
+        self
+    }
+
+    pub fn aria_expanded(mut self, value: bool) -> Self {
+        self.a11y.expanded = Some(value);
+        self
+    }
+
+    pub fn aria_modal(mut self, value: bool) -> Self {
+        self.a11y.modal = value;
+        self
+    }
+
+    pub fn aria_required(mut self, value: bool) -> Self {
+        self.a11y.required = value;
+        self
+    }
+
+    pub fn aria_invalid(mut self, value: bool) -> Self {
+        self.a11y.invalid = value;
+        self
+    }
+
     /// Attach a key handler. Returning `true` marks the key handled.
     pub fn on_key(mut self, handler: impl Fn(crate::events::Key) -> bool + 'static) -> Self {
         self.key = Some(Rc::new(handler));
@@ -114,6 +184,12 @@ impl Container {
         }
         if self.inert {
             set_inert(element, true);
+        }
+        if self.disabled {
+            set_disabled(element, true);
+        }
+        if self.a11y != A11yAttrs::default() {
+            set_a11y(element, self.a11y);
         }
         for child in self.children {
             append_child(element, child);

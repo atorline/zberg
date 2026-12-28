@@ -22,6 +22,8 @@
 
 mod arena;
 
+pub mod a11y;
+
 pub mod diagnostics;
 pub mod events;
 pub mod input;
@@ -35,6 +37,7 @@ pub mod tree;
 pub mod view;
 pub mod widgets;
 
+pub use a11y::{A11yAttrs, A11yNode, Role, a11y_tree, subtree_text};
 pub use diagnostics::take_dirty;
 pub use events::{Key, dispatch_click, dispatch_key, focusables, hit_test};
 pub use input::{FocusKey, FocusManager, TextEdit};
@@ -50,15 +53,26 @@ pub use text::TextStyle;
 pub use tree::node_text_style;
 pub use tree::parent_of_public as parent;
 pub use tree::{
-    Element, NodeKind, absolute_rect, children, node_count, node_kind, node_layout, node_style,
-    node_text,
+    Element, NodeKind, a11y_attrs, absolute_rect, children, is_disabled, is_inert, node_count,
+    node_kind, node_layout, node_style, node_text, role_of,
 };
 pub use view::{Container, TextSource, column, portal, row, spacer, stack, text, text_with_style};
-pub use widgets::{ListWidget, MenuWidget, Overlay, TextInput};
+pub use widgets::{
+    ListWidget, MenuWidget, Overlay, TextArea, TextInput, handle_text_input_key, text_input_display,
+};
 pub use zberg_layout::{
     Align, AlignContent, Dimension, Display, EdgeInsets, FlexDirection, FlexWrap, Justify,
     LayoutError, LayoutRect, LayoutStyle, Position, Size,
 };
+
+pub mod prelude {
+    pub use crate::{
+        Align, Dimension, Effect, Element, Justify, Key, LayoutStyle, Memo, Overlay, ReadSignal,
+        Role, Scope, Signal, Size, TextEdit, a11y_tree, batch, children, column, compute_layout,
+        create_scope, dispatch_click, dispatch_key, effect, focusables, hit_test, memo, portal,
+        row, signal, spacer, stack, text, with_scope,
+    };
+}
 
 #[cfg(feature = "macros")]
 pub use zberg_macros::view;

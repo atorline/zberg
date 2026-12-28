@@ -2292,6 +2292,19 @@ dependencies = [
 [[package]]
 name = "zberg"
 version = "0.2.0"
+dependencies = [
+ "zberg-core",
+ "zberg-headless",
+ "zberg-kit",
+ "zberg-render",
+ "zberg-shell",
+ "zberg-style",
+ "zberg-test",
+]
+
+[[package]]
+name = "zberg-cli"
+version = "0.2.0"
 
 [[package]]
 name = "zberg-core"
@@ -2312,6 +2325,14 @@ version = "0.2.0"
 [[package]]
 name = "zberg-kit"
 version = "0.2.0"
+dependencies = [
+ "tiny-skia 0.12.0",
+ "zberg-core",
+ "zberg-render",
+ "zberg-shell",
+ "zberg-style",
+ "zberg-test",
+]
 
 [[package]]
 name = "zberg-layout"

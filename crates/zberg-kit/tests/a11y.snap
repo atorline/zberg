@@ -1,0 +1,69 @@
+### button
+Button "Save"
+
+### button_disabled_loading
+Button "Save" disabled busy
+
+### icon_button
+Button "More actions"
+
+### text_input
+TextInput "Name" value="hello" required
+
+### text_input_invalid
+TextInput "Email" value="" invalid
+
+### text_area
+MultilineTextInput "Notes" value="draft" required
+
+### checkbox
+CheckBox "Accept terms" checked=true
+
+### checkbox_off
+CheckBox "Newsletter" checked=false
+
+### switch
+Switch "Notifications" checked=true
+
+### radio
+RadioGroup "Size"
+  RadioButton "Small" checked=false
+  RadioButton "Medium" checked=true
+  RadioButton "Large" checked=false
+
+### select
+ComboBox "Letter" value="Beta" expanded=false
+
+### combobox
+Group
+  ComboBox "Fruit" value="Apple" expanded=false
+  Button "Fruit options"
+
+### field
+Group "Email" required invalid
+  TextInput "Email" value="" invalid
+  Label "We never share it"
+  Label "Email is required"
+
+### banner
+Alert "Failed to save"
+
+### toast
+Status "Saved"
+
+### badge
+Label "New"
+
+### avatar
+Image "Atorline Team"
+
+### tabs
+TabList "Tabs"
+  Tab "Overview" selected
+  Tab "Activity"
+  Tab "Settings"
+
+### stack
+Group
+  Button "Save"
+  CheckBox "Accept terms" checked=true

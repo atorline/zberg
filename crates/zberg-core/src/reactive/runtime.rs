@@ -5,6 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use crate::a11y::A11yAttrs;
 use crate::arena::{Arena, Handle};
 use crate::text::TextStyle;
 use crate::tree::NodeRecord;
@@ -81,6 +82,8 @@ pub(crate) struct Runtime {
     pub handlers: RefCell<HashMap<Handle, Rc<dyn Fn()>>>,
     pub key_handlers: RefCell<HashMap<Handle, KeyHandler>>,
     pub inert: RefCell<HashSet<Handle>>,
+    pub disabled: RefCell<HashSet<Handle>>,
+    pub a11y: RefCell<HashMap<Handle, A11yAttrs>>,
     pending_memos: RefCell<Vec<MemoId>>,
     pending_effects: RefCell<Vec<EffectId>>,
     batch_depth: Cell<u32>,
@@ -112,6 +115,8 @@ impl Runtime {
             handlers: RefCell::new(HashMap::new()),
             key_handlers: RefCell::new(HashMap::new()),
             inert: RefCell::new(HashSet::new()),
+            disabled: RefCell::new(HashSet::new()),
+            a11y: RefCell::new(HashMap::new()),
             pending_memos: RefCell::new(Vec::new()),
             pending_effects: RefCell::new(Vec::new()),
             batch_depth: Cell::new(0),
@@ -238,6 +243,8 @@ impl Runtime {
                 self.handlers.borrow_mut().remove(&id);
                 self.key_handlers.borrow_mut().remove(&id);
                 self.inert.borrow_mut().remove(&id);
+                self.disabled.borrow_mut().remove(&id);
+                self.a11y.borrow_mut().remove(&id);
             }
         }
     }

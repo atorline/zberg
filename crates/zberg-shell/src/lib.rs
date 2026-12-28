@@ -18,7 +18,7 @@ use zberg_core::{
     dispatch_key, dispose_scope, focusables, hit_test, parent, with_scope,
 };
 use zberg_render::{RenderOptions, Renderer};
-use zberg_style::Theme;
+pub use zberg_style::Theme;
 
 pub struct ShellOptions {
     pub title: String,
@@ -51,7 +51,7 @@ pub fn run(
         window: None,
         surface: None,
         renderer: Renderer::new(),
-        engine: TextEngine::new(),
+        engine: zberg_render::text_engine(),
         current: None,
         cursor: (0.0, 0.0),
         scale: 1.0,

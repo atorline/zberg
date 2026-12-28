@@ -13,8 +13,8 @@ use tiny_skia::{
     Stroke, Transform,
 };
 use zberg_core::{
-    Element, NodeKind, TextStyle, children, node_kind, node_layout, node_style, node_text,
-    node_text_style,
+    Element, NodeKind, TextEngine, TextStyle, children, node_kind, node_layout, node_style,
+    node_text, node_text_style,
 };
 use zberg_style::{Color, State, Theme};
 
@@ -58,11 +58,17 @@ pub struct Renderer {
     cache: SwashCache,
 }
 
+const INTER: &[u8] = include_bytes!("../assets/Inter.ttf");
+
+/// Measurement engine pinned to the same embedded Inter font the renderer
+/// rasterizes. Use this with `compute_layout` so widths match drawn text.
+pub fn text_engine() -> TextEngine {
+    TextEngine::with_font(INTER, "Inter")
+}
+
 impl Renderer {
     pub fn new() -> Self {
-        let font = cosmic_text::fontdb::Source::Binary(Arc::new(
-            include_bytes!("../assets/Inter.ttf").to_vec(),
-        ));
+        let font = cosmic_text::fontdb::Source::Binary(Arc::new(INTER.to_vec()));
         Self {
             fonts: FontSystem::new_with_fonts([font]),
             cache: SwashCache::new(),
