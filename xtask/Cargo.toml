@@ -8,8 +8,8 @@ repository.workspace = true
 publish = false
 
 [dependencies]
-zberg-core = { path = "../crates/zberg-core", version = "0.2.0" }
-zberg-kit = { path = "../crates/zberg-kit", version = "0.2.0" }
-zberg-render = { path = "../crates/zberg-render", version = "0.2.0" }
-zberg-style = { path = "../crates/zberg-style", version = "0.2.0" }
+zberg-core = { path = "../crates/zberg-core", version = "0.2.1" }
+zberg-kit = { path = "../crates/zberg-kit", version = "0.2.1" }
+zberg-render = { path = "../crates/zberg-render", version = "0.2.1" }
+zberg-style = { path = "../crates/zberg-style", version = "0.2.1" }
 zberg-test = { path = "../crates/zberg-test" }

@@ -7,12 +7,12 @@ description = "Component kit for Zberg: buttons, inputs, toggles, tabs, banners.
 repository.workspace = true
 
 [dependencies]
-zberg-core = { path = "../zberg-core", version = "0.2.0" }
-zberg-headless = { path = "../zberg-headless", version = "0.2.0" }
+zberg-core = { path = "../zberg-core", version = "0.2.1" }
+zberg-headless = { path = "../zberg-headless", version = "0.2.1" }
 
 [dev-dependencies]
-zberg-render = { path = "../zberg-render", version = "0.2.0" }
-zberg-style = { path = "../zberg-style", version = "0.2.0" }
+zberg-render = { path = "../zberg-render", version = "0.2.1" }
+zberg-style = { path = "../zberg-style", version = "0.2.1" }
 zberg-test = { path = "../zberg-test" }
-zberg-shell = { path = "../zberg-shell", version = "0.2.0" }
+zberg-shell = { path = "../zberg-shell", version = "0.2.1" }
 tiny-skia = "0.12"

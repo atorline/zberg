@@ -11,9 +11,9 @@ accesskit = "0.25.2"
 accesskit_winit = "0.34.3"
 winit = "0.30"
 softbuffer = "0.4"
-zberg-core = { path = "../zberg-core", version = "0.2.0", features = ["accesskit"] }
-zberg-render = { path = "../zberg-render", version = "0.2.0" }
-zberg-style = { path = "../zberg-style", version = "0.2.0" }
+zberg-core = { path = "../zberg-core", version = "0.2.1", features = ["accesskit"] }
+zberg-render = { path = "../zberg-render", version = "0.2.1" }
+zberg-style = { path = "../zberg-style", version = "0.2.1" }
 
 [dev-dependencies]
 zberg-test = { path = "../zberg-test" }

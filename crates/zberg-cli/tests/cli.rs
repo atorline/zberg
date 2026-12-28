@@ -34,7 +34,10 @@ fn version_and_help() {
     let output = zberg().arg("--version").output().expect("run");
     assert!(output.status.success());
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.starts_with("zberg 0.2.0"), "got {stdout:?}");
+    assert!(
+        stdout.starts_with(&format!("zberg {}", env!("CARGO_PKG_VERSION"))),
+        "got {stdout:?}"
+    );
 
     let output = zberg().arg("help").output().expect("run");
     assert!(output.status.success());

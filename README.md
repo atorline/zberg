@@ -2,14 +2,14 @@
 
 A native Rust UI toolkit by Atorline. Desktop first, no browser, no webview.
 
-Status: **M6 (~95%)** — pre-beta. Version **0.2.0 is published on crates.io** (29 Dec 2026) for all ten crates. The component kit, facade, and CLI alpha exist and are tested; the production renderer, OS integration, and platform accessibility bridge are M7b work. Not production-ready.
+Status: **M6 done · M7b slice on main** — pre-beta. Version **0.2.0 is published on crates.io** (29 Dec 2026) for all ten crates; `main` carries unreleased changes under **0.2.1** (AccessKit bridge, per-node states, Select/Combobox popups, budget xtask, cross-platform goldens). The full M7b scope (clipboard, IME, dialogs, multi-window, GPU, damage tracking, HiDPI, soak) is still ahead. Not production-ready.
 
 ## Crates
 
 | crate | role | state |
 |---|---|---|
 | `zberg` | facade: re-exports, prelude, `run`, `run_with` | M6, 0.2.0 published |
-| `zberg-core` | signals, memos, scopes, retained tree, layout bridge, input, widgets, a11y semantics | M1–M6 |
+| `zberg-core` | signals, memos, scopes, retained tree, layout bridge, input, widgets, a11y + AccessKit mapping (feature `accesskit`), popup primitives | M1–M7b slice |
 | `zberg-macros` | `view!` proc macro | M1 subset |
 | `zberg-test` | headless harness, counting allocator (`publish = false`) | M1 |
 | `zberg-layout` | flex layout over taffy | M2 |
@@ -17,7 +17,7 @@ Status: **M6 (~95%)** — pre-beta. Version **0.2.0 is published on crates.io** 
 | `zberg-headless` | overlay stack, popover placement, menu state | M5 |
 | `zberg-kit` | 15 components built on the public core API | M6 |
 | `zberg-render` | CPU dev renderer, golden images, pinned Inter metrics | M2/M4/M6 |
-| `zberg-shell` | minimal winit + softbuffer window shell | M7a |
+| `zberg-shell` | winit + softbuffer shell, AccessKit adapter, per-node states | M7a + M7b slice |
 | `zberg-cli` | `zberg` binary: `new`, `dev`, `doctor` | M6 alpha |
 
 ## Quick start
@@ -71,7 +71,13 @@ headless = ["dep:zberg-headless"]
 kit      = ["headless", "style", "dep:zberg-kit"]
 ```
 
-All six required combinations (default, none, `style`, `headless`, `kit`, all) are checked in CI. The facade only re-exports: `zberg::Signal` is `zberg_core::Signal`.
+All six required combinations (default, none, `style`, `headless`, `kit`, all) are checked in CI. The facade only re-exports: `zberg::Signal` is `zberg_core::Signal`. `desktop` also enables `zberg-core/accesskit` through the shell.
+
+## Accessibility, states, and popups
+
+- `zberg_core::a11y_tree` is the dependency-free semantic tree used in snapshots; `zberg_core::accesskit::build` maps the same annotations to a real `accesskit::TreeUpdate` (roles, names, values, flags, bounds, `Click` actions, `Live::Polite`/`Assertive` on `Status`/`Alert`). The shell owns the `accesskit_winit` adapter and routes accessibility clicks/focus back into the tree. `ZBERG_A11Y_LOG=1` prints live-region announcements.
+- Hover, press, focus-visible, and disabled variants resolve per node in the running window (`RenderOptions::node_states` + `zberg_shell::InteractionState`, which keeps focus/hover/press as tree paths so they survive per-frame rebuilds).
+- `Select` and `Combobox` open an anchored popup placed with `zberg_headless::place_popover` via `portal_at`; the popup flips above the trigger when it would overflow the viewport.
 
 ## Development
 
@@ -83,15 +89,17 @@ cargo fmt --all -- --check
 UPDATE_GOLDEN=1 cargo test -p zberg-kit --test golden   # macOS only
 UPDATE_SNAPSHOT=1 cargo test -p zberg-kit --test a11y
 bash scripts/publish-dry-run.sh
+cargo xtask budget          # structural, heap, allocation ceilings from budget.toml
 ```
 
-CI runs the same on Linux and Windows, plus a feature-matrix job, CLI scaffold E2E, and ordered publish dry-run. macOS golden tests are pinned locally because text rasterization differs across platforms.
+CI runs the same on Linux and Windows, plus feature-matrix, CLI scaffold E2E, ordered publish dry-run, and budget jobs. Golden baselines live in `tests/golden/` on macOS and `tests/golden/linux` / `tests/golden/windows` elsewhere; the `goldens` workflow_dispatch job (input `update_goldens`) regenerates the non-macOS baselines as artifacts.
 
 ## Layout
 
 ```
 crates/            all workspace members
 docs/adr/          architecture decision records
+docs/release.md    release order and checklist
 docs/release.md    release order and publish checklist
 scripts/           publish dry-run and helpers
 plan/              roadmap and milestone plans (project root, outside this repo)

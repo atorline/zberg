@@ -2907,7 +2907,7 @@ checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 
 [[package]]
 name = "xtask"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "zberg-core",
  "zberg-kit",
@@ -2947,7 +2947,7 @@ dependencies = [
 
 [[package]]
 name = "zberg"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "zberg-core",
  "zberg-headless",
@@ -2960,11 +2960,11 @@ dependencies = [
 
 [[package]]
 name = "zberg-cli"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "zberg-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "accesskit",
  "cosmic-text",
@@ -2977,11 +2977,11 @@ dependencies = [
 
 [[package]]
 name = "zberg-headless"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "zberg-kit"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "tiny-skia 0.12.0",
  "zberg-core",
@@ -2994,14 +2994,14 @@ dependencies = [
 
 [[package]]
 name = "zberg-layout"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "taffy",
 ]
 
 [[package]]
 name = "zberg-macros"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3010,7 +3010,7 @@ dependencies = [
 
 [[package]]
 name = "zberg-render"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "cosmic-text",
  "tiny-skia 0.12.0",
@@ -3021,7 +3021,7 @@ dependencies = [
 
 [[package]]
 name = "zberg-shell"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -3035,14 +3035,14 @@ dependencies = [
 
 [[package]]
 name = "zberg-style"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "zberg-layout",
 ]
 
 [[package]]
 name = "zberg-test"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "zberg-core",
 ]
