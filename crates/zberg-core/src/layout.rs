@@ -10,6 +10,19 @@ use crate::tree::{
 };
 use zberg_layout::{LayoutError, LayoutId, LayoutTree, Size};
 
+thread_local! {
+    static VIEWPORT: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((0.0, 0.0)) };
+}
+
+/// Size passed to the most recent [`compute_layout`] call. Popup placement
+/// (flip and shift inside the viewport) reads this when a control opens.
+pub fn viewport() -> Size<f32> {
+    VIEWPORT.with(|cell| {
+        let (width, height) = cell.get();
+        Size::new(width, height)
+    })
+}
+
 /// Lay out `root` inside `available` space and store rectangles on the nodes.
 ///
 /// Rectangles are relative to the parent. Read them with
@@ -25,6 +38,7 @@ pub fn compute_layout(
 
     let root_id = build(root, &mut tree, &mut texts, &mut elements);
 
+    VIEWPORT.with(|cell| cell.set((available.width, available.height)));
     clear_layouts();
     tree.compute(root_id, available, |id, known, space| {
         match texts

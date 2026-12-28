@@ -4,7 +4,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use zberg_core::{
-    Key, Size, a11y_tree, compute_layout, dispatch_click, dispatch_key, focusables, signal,
+    Key, LayoutStyle, Size, a11y_tree, compute_layout, dispatch_click, dispatch_key, focusables,
+    signal,
 };
 use zberg_core::{Role, column};
 use zberg_kit::{
@@ -15,6 +16,12 @@ use zberg_kit::{
 fn layout(root: zberg_core::Element) -> zberg_core::Element {
     let mut engine = zberg_render::text_engine();
     compute_layout(root, Size::new(480.0, 640.0), &mut engine).expect("layout");
+    root
+}
+
+fn layout_in(root: zberg_core::Element, width: f32, height: f32) -> zberg_core::Element {
+    let mut engine = zberg_render::text_engine();
+    compute_layout(root, Size::new(width, height), &mut engine).expect("layout");
     root
 }
 
@@ -259,39 +266,125 @@ fn radio_disabled_ignores_input() {
 }
 
 #[test]
-fn select_cycles_with_click_and_keys() {
+fn select_opens_popup_selects_by_keyboard_click_and_escape() {
     let selected = signal(0);
     let select = Select::new(&["Alpha", "Beta", "Gamma"], selected).label("Letter");
     let root = layout(column().child(select.view()).build());
     click(root);
-    assert_eq!(selected.get(), 1);
-    let target = focusables(root)[0];
-    assert!(dispatch_key(target, Key::Down));
+    assert!(select.is_open(), "click opens the popup");
+    assert_eq!(selected.get(), 0, "opening does not change the selection");
+
+    // Rebuild with the popup open and click the third option.
+    let root = layout(column().child(select.view()).build());
+    let items = focusables(root);
+    assert_eq!(items.len(), 4, "trigger plus three options");
+    let option = items[3];
+    let rect = zberg_core::absolute_rect(option).expect("option rect");
+    assert!(dispatch_click(root, rect.x + 8.0, rect.y + 8.0));
     assert_eq!(selected.get(), 2);
-    assert!(dispatch_key(target, Key::Up));
+    assert!(!select.is_open());
+
+    // Keyboard: Down opens on the current selection, Up moves, Enter commits.
+    let root = layout(column().child(select.view()).build());
+    let trigger = focusables(root)[0];
+    assert!(dispatch_key(trigger, Key::Down));
+    assert!(select.is_open());
+    assert!(dispatch_key(trigger, Key::Up));
+    assert!(dispatch_key(trigger, Key::Enter));
     assert_eq!(selected.get(), 1);
-    assert!(dispatch_key(target, Key::Home));
-    assert_eq!(selected.get(), 0);
-    assert!(dispatch_key(target, Key::End));
-    assert_eq!(selected.get(), 2);
+    assert!(!select.is_open());
+
+    // Escape closes without changing the selection.
+    let root = layout(column().child(select.view()).build());
+    let trigger = focusables(root)[0];
+    assert!(dispatch_key(trigger, Key::Enter));
+    assert!(select.is_open());
+    assert!(dispatch_key(trigger, Key::Escape));
+    assert!(!select.is_open());
+    assert_eq!(selected.get(), 1);
+
+    // Open popup is exposed in the accessibility tree.
+    assert!(dispatch_key(trigger, Key::Down));
     let tree = a11y_tree(select.view());
-    assert_eq!(tree.role, Role::ComboBox);
-    assert_eq!(tree.name, "Letter");
-    assert_eq!(tree.value.as_deref(), Some("Gamma"));
-    assert_eq!(tree.expanded, Some(false));
+    let combo = tree.find(Role::ComboBox, "Letter").expect("select");
+    assert_eq!(combo.expanded, Some(true));
+    let list = tree.find(Role::ListBox, "Letter options").expect("listbox");
+    let options = list.find_all(Role::ListBoxOption);
+    assert_eq!(options.len(), 3);
+    assert!(options[1].selected);
 
     let locked = signal(0);
-    let root = layout(
-        column()
-            .child(Select::new(&["A", "B"], locked).disabled(true).view())
-            .build(),
-    );
+    let select = Select::new(&["A", "B"], locked).disabled(true);
+    let root = layout(column().child(select.view()).build());
     assert!(!dispatch_click(root, 6.0, 6.0));
+    assert!(!select.is_open());
     assert_eq!(locked.get(), 0);
+    assert!(focusables(root).is_empty());
 }
 
 #[test]
-fn combobox_types_and_steps_through_options() {
+fn select_popup_flips_above_when_below_overflows() {
+    let selected = signal(0);
+    let select = Select::new(&["One", "Two"], selected).label("Number");
+    let build = || {
+        let select = select.clone();
+        column()
+            .style(LayoutStyle::new().size(320.0, 150.0))
+            .child(column().style(LayoutStyle::new().height(110.0)).build())
+            .child(select.view())
+            .build()
+    };
+    // The trigger sits near the bottom of a 150px viewport: the popup cannot
+    // open below, so place_popover flips it above.
+    let root = layout_in(build(), 320.0, 150.0);
+    let trigger_rect = zberg_core::absolute_rect(focusables(root)[0]).expect("trigger");
+    assert!(trigger_rect.y > 100.0);
+    assert!(dispatch_click(
+        root,
+        trigger_rect.x + 8.0,
+        trigger_rect.y + 8.0
+    ));
+    assert!(select.is_open());
+    let root = layout_in(build(), 320.0, 150.0);
+    let option = focusables(root)[1];
+    let option_rect = zberg_core::absolute_rect(option).expect("option rect");
+    assert!(
+        option_rect.y + option_rect.height <= trigger_rect.y + 0.5,
+        "popup should flip above the trigger: option y={}, trigger y={}",
+        option_rect.y,
+        trigger_rect.y
+    );
+    let rect = option_rect;
+    assert!(dispatch_click(root, rect.x + 8.0, rect.y + 8.0));
+    assert_eq!(selected.get(), 0);
+    // Popup list panel and its border: clicking an option closed the popup.
+    assert!(!select.is_open());
+
+    // Near the top of a tall viewport the popup opens below the trigger.
+    let selected = signal(0);
+    let select = Select::new(&["One", "Two"], selected).label("Number");
+    let build_top = || {
+        let select = select.clone();
+        column()
+            .style(LayoutStyle::new().size(320.0, 400.0))
+            .child(select.view())
+            .build()
+    };
+    let root = layout_in(build_top(), 320.0, 400.0);
+    let trigger_rect = zberg_core::absolute_rect(focusables(root)[0]).expect("trigger");
+    click(root);
+    let root = layout_in(build_top(), 320.0, 400.0);
+    let option_rect = zberg_core::absolute_rect(focusables(root)[1]).expect("option");
+    assert!(
+        option_rect.y >= trigger_rect.y + trigger_rect.height - 0.5,
+        "popup should open below the trigger: option y={}, trigger bottom={}",
+        option_rect.y,
+        trigger_rect.y + trigger_rect.height
+    );
+}
+
+#[test]
+fn combobox_types_opens_popup_accepts_and_cancels() {
     let selected = signal(0);
     let combo = Combobox::new(
         vec!["Apple".into(), "Banana".into(), "Cherry".into()],
@@ -300,25 +393,62 @@ fn combobox_types_and_steps_through_options() {
     .label("Fruit");
     let root = layout(column().child(combo.view()).build());
     assert_eq!(combo.text(), "Apple");
-    // The input is focused first; Down/Up step options.
+    eprintln!(
+        "combobox focusables: {:?}",
+        focusables(root)
+            .iter()
+            .map(|e| (zberg_core::role_of(*e), zberg_core::absolute_rect(*e)))
+            .collect::<Vec<_>>()
+    );
     let input = focusables(root)[0];
-    assert!(dispatch_key(input, Key::Down));
-    assert_eq!(selected.get(), 1);
-    assert_eq!(combo.text(), "Banana");
-    assert!(dispatch_key(input, Key::Up));
-    assert_eq!(combo.text(), "Apple");
-    // Typing still edits the buffer.
+    // Typing still edits the buffer; Down is not consumed by the input.
     assert!(dispatch_key(input, Key::Char('s')));
     assert_eq!(combo.text(), "Apples");
-    // The toggle button cycles through options via the Button role.
+    assert!(dispatch_key(input, Key::Down));
+    assert!(combo.is_open(), "Down opens the popup");
+    assert_eq!(selected.get(), 0, "moving the highlight does not commit");
+
+    // Rebuild open: input, toggle, then three options.
+    let root = layout(column().child(combo.view()).build());
+    let items = focusables(root);
+    assert_eq!(items.len(), 5);
+    let input = items[0];
+    let tree = a11y_tree(combo.view());
+    let field = tree.find(Role::ComboBox, "Fruit").expect("combobox");
+    assert_eq!(field.expanded, Some(true));
+    let list = tree.find(Role::ListBox, "Fruit options").expect("listbox");
+    assert_eq!(list.find_all(Role::ListBoxOption).len(), 3);
+
+    // Down/Up move the highlight (wrapping); Enter commits into the text field.
+    assert!(dispatch_key(input, Key::Down));
+    assert_eq!(selected.get(), 0, "highlight moves without committing");
+    assert!(dispatch_key(input, Key::Up));
+    assert!(dispatch_key(input, Key::Up));
+    assert!(dispatch_key(input, Key::Enter));
+    assert_eq!(selected.get(), 2);
+    assert_eq!(combo.text(), "Cherry");
+    assert!(!combo.is_open());
+
+    // The toggle button opens via synthesized Enter; Escape closes.
+    let root = layout(column().child(combo.view()).build());
     let toggle = focusables(root)[1];
     assert!(dispatch_key(toggle, Key::Enter));
-    assert_eq!(selected.get(), 1);
-    assert_eq!(combo.text(), "Banana");
-    let tree = a11y_tree(combo.view());
-    let node = tree.find(Role::ComboBox, "Fruit").expect("combobox");
-    assert_eq!(node.value.as_deref(), Some("Banana"));
-    assert!(tree.find(Role::Button, "Fruit options").is_some());
+    assert!(combo.is_open());
+    let root = layout(column().child(combo.view()).build());
+    let toggle = focusables(root)[1];
+    assert!(dispatch_key(toggle, Key::Escape));
+    assert!(!combo.is_open());
+
+    // Clicking an option selects it.
+    assert!(dispatch_key(toggle, Key::Space));
+    assert!(combo.is_open());
+    let root = layout(column().child(combo.view()).build());
+    let option = focusables(root)[2];
+    let rect = zberg_core::absolute_rect(option).expect("option rect");
+    assert!(dispatch_click(root, rect.x + 8.0, rect.y + 8.0));
+    assert_eq!(selected.get(), 0);
+    assert_eq!(combo.text(), "Apple");
+    assert!(!combo.is_open());
 
     let locked = signal(0);
     let combo = Combobox::new(vec!["A".into(), "B".into()], locked)

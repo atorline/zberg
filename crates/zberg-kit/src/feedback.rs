@@ -13,6 +13,7 @@ pub struct Banner {
 }
 
 impl Banner {
+    /// Create a banner with a semantic tone and message.
     pub fn new(tone: Tone, message: impl Into<String>) -> Self {
         Self {
             tone,
@@ -21,11 +22,13 @@ impl Banner {
         }
     }
 
+    /// Add an optional bold title line above the message.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = Some(title.into());
         self
     }
 
+    /// Build the banner element.
     pub fn view(&self) -> Element {
         let mut banner = column()
             .class("bg-surface-raised border border-strong rounded-md px-3 py-2 gap-1 w-full");
@@ -57,6 +60,7 @@ pub struct Badge {
 }
 
 impl Badge {
+    /// Create a badge with the given label.
     pub fn new(label: impl Into<String>) -> Self {
         Self {
             label: label.into(),
@@ -64,11 +68,13 @@ impl Badge {
         }
     }
 
+    /// Set the semantic tone.
     pub fn tone(mut self, tone: Tone) -> Self {
         self.tone = tone;
         self
     }
 
+    /// Build the badge element.
     pub fn view(&self) -> Element {
         let fill = match self.tone {
             Tone::Info => "bg-surface-active",
@@ -97,6 +103,7 @@ pub struct Avatar {
 }
 
 impl Avatar {
+    /// Create an avatar showing initials.
     pub fn new(initials: impl Into<String>) -> Self {
         Self {
             initials: initials.into(),
@@ -105,16 +112,19 @@ impl Avatar {
         }
     }
 
+    /// Set the accessible name (defaults to the initials).
     pub fn label(mut self, label: impl Into<String>) -> Self {
         self.label = Some(label.into());
         self
     }
 
+    /// Set the avatar size.
     pub fn size(mut self, size: ControlSize) -> Self {
         self.size = size;
         self
     }
 
+    /// Build the avatar element.
     pub fn view(&self) -> Element {
         let side = match self.size {
             ControlSize::Sm => 24.0,
@@ -146,6 +156,7 @@ pub struct Toast {
 }
 
 impl Toast {
+    /// Create a status toast with a tone and message.
     pub fn new(tone: Tone, message: impl Into<String>) -> Self {
         Self {
             tone,
@@ -153,6 +164,7 @@ impl Toast {
         }
     }
 
+    /// Build the toast element.
     pub fn view(&self) -> Element {
         centered_row(36.0)
             .class("bg-surface-raised border border-strong rounded-lg px-4 gap-2")

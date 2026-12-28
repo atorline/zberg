@@ -15,6 +15,7 @@ pub struct Field {
 }
 
 impl Field {
+    /// Wrap `control` with a visible label and optional hint or error text.
     pub fn new(label: impl Into<String>, control: Element) -> Self {
         Self {
             label: label.into(),
@@ -25,21 +26,25 @@ impl Field {
         }
     }
 
+    /// Set helper text shown below the control.
     pub fn hint(mut self, hint: impl Into<String>) -> Self {
         self.hint = Some(hint.into());
         self
     }
 
+    /// Set error text shown below the control; marks the field invalid.
     pub fn error(mut self, error: impl Into<String>) -> Self {
         self.error = Some(error.into());
         self
     }
 
+    /// Mark the field as required (adds `*` to the label).
     pub fn required(mut self, required: bool) -> Self {
         self.required = required;
         self
     }
 
+    /// Build the field element.
     pub fn view(&self) -> Element {
         let label_text = if self.required {
             format!("{} *", self.label)

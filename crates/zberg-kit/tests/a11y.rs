@@ -3,7 +3,9 @@
 //! The tree is built from public `role` / `aria_*` metadata. These snapshots
 //! are the contract the accesskit bridge (M7b) maps onto platform nodes.
 
-use zberg_core::{Element, a11y_tree, column, signal};
+use zberg_core::{
+    Element, LayoutStyle, Size, a11y_tree, column, compute_layout, dispatch_click, signal,
+};
 use zberg_kit::{
     Avatar, Badge, Banner, Button, Checkbox, Combobox, Field, IconButton, Radio, Select, Switch,
     Tabs, TextArea, TextInput, Toast, Tone, Variant,
@@ -59,6 +61,8 @@ fn snapshots() -> Vec<(&'static str, Element)> {
                 .label("Letter")
                 .view(),
         ),
+        ("select_open", open_select()),
+        ("combobox_open", open_combobox()),
         (
             "combobox",
             Combobox::new(
@@ -100,6 +104,41 @@ fn snapshots() -> Vec<(&'static str, Element)> {
                 .build(),
         ),
     ]
+}
+
+fn open_select() -> Element {
+    let selected = signal(1);
+    let select = Select::new(&["Alpha", "Beta", "Gamma"], selected).label("Letter");
+    let root = column()
+        .style(LayoutStyle::new().size(320.0, 240.0))
+        .child(select.view())
+        .build();
+    let mut engine = zberg_render::text_engine();
+    compute_layout(root, Size::new(320.0, 240.0), &mut engine).expect("layout");
+    assert!(dispatch_click(root, 8.0, 8.0));
+    select.view()
+}
+
+fn open_combobox() -> Element {
+    let selected = signal(0);
+    let combo = Combobox::new(
+        vec!["Apple".into(), "Banana".into(), "Cherry".into()],
+        selected,
+    )
+    .label("Fruit");
+    let root = column()
+        .style(LayoutStyle::new().size(320.0, 240.0))
+        .child(combo.view())
+        .build();
+    let mut engine = zberg_render::text_engine();
+    compute_layout(root, Size::new(320.0, 240.0), &mut engine).expect("layout");
+    // The toggle button sits at the right edge of the 320px wrapper.
+    let row = zberg_core::children(root)[0];
+    let bar = zberg_core::children(row)[0];
+    let toggle = zberg_core::children(bar)[1];
+    let rect = zberg_core::absolute_rect(toggle).expect("toggle rect");
+    assert!(dispatch_click(root, rect.x + 8.0, rect.y + 8.0));
+    combo.view()
 }
 
 #[test]

@@ -30,3 +30,24 @@ pub fn portal(child: Element) -> Element {
     append_child(element, child);
     element
 }
+
+/// Portal whose content is offset by `(x, y)` relative to the portal's parent.
+/// The renderer paints portal content above the main tree, so this is how
+/// anchored popups place their layer without being clipped or overpainted.
+pub fn portal_at(child: Element, x: f32, y: f32) -> Element {
+    let element = create_node(NodeKind::Portal, None);
+    set_layout_style(
+        element,
+        LayoutStyle::new()
+            .direction(zberg_layout::FlexDirection::Column)
+            .position(zberg_layout::Position::Absolute)
+            .padding(zberg_layout::EdgeInsets {
+                top: y,
+                right: 0.0,
+                bottom: 0.0,
+                left: x,
+            }),
+    );
+    append_child(element, child);
+    element
+}

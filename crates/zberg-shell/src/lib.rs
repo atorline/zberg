@@ -1,11 +1,23 @@
 //! M7a minimal shell: opens a winit window, renders the tree with
-//! `zberg-render`, presents it through softbuffer, and routes pointer clicks to
-//! `dispatch_click`. The view is rebuilt once per redraw in a fresh scope.
+//! `zberg-render`, presents it through softbuffer, and routes pointer and
+//! keyboard events into the core.
 //!
-//! Not a production shell: no keyboard events, focus, clipboard, or damage
-//! tracking yet.
+//! The view is rebuilt once per redraw in a fresh scope. Focus, hover, and
+//! press state are stored as tree paths (see [`state`]) so they survive
+//! rebuilds, and are passed to the renderer as per-node states so
+//! `hover:`, `active:`, `focus-visible:`, and `disabled:` variants work in the
+//! running window.
+//!
+//! Not a production shell: clipboard, IME, file dialogs, multi-window, and
+//! scroll wheel are M7b work.
 
+#![deny(missing_docs)]
+
+mod state;
+
+use std::cell::RefCell;
 use std::num::NonZeroU32;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use winit::application::ApplicationHandler;
@@ -15,15 +27,24 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
 use zberg_core::{
     Element, Key, Scope, Size, TextEngine, compute_layout, create_scope, dispatch_click,
-    dispatch_key, dispose_scope, focusables, hit_test, parent, with_scope,
+    dispatch_key, dispose_scope, hit_test, with_scope,
 };
 use zberg_render::{RenderOptions, Renderer};
 pub use zberg_style::Theme;
 
+pub use state::{
+    InteractionState, ResolvedState, ancestor_chain, element_at, nearest_focusable, path_of,
+};
+
+/// Window and theme configuration for [`run`].
 pub struct ShellOptions {
+    /// Window title.
     pub title: String,
+    /// Initial window width in logical pixels.
     pub width: u32,
+    /// Initial window height in logical pixels.
     pub height: u32,
+    /// Theme used to resolve style tokens.
     pub theme: Theme,
 }
 
@@ -38,14 +59,25 @@ impl Default for ShellOptions {
     }
 }
 
+/// Window event type carrying AccessKit adapter requests on the winit loop.
+struct UserEvent(accesskit_winit::Event);
+
+impl From<accesskit_winit::Event> for UserEvent {
+    fn from(event: accesskit_winit::Event) -> Self {
+        Self(event)
+    }
+}
+
 /// Run the app loop until the window closes. `build` is called once per redraw
 /// inside a fresh scope; signals created outside `build` survive rebuilds.
 pub fn run(
     build: impl Fn() -> Element + 'static,
     options: ShellOptions,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let event_loop = EventLoop::new()?;
+    let event_loop = EventLoop::<UserEvent>::with_user_event().build()?;
+    let proxy = event_loop.create_proxy();
     let mut app = App {
+        proxy,
         build: Box::new(build),
         options,
         window: None,
@@ -56,8 +88,12 @@ pub fn run(
         cursor: (0.0, 0.0),
         scale: 1.0,
         focused: None,
-        focusables: Vec::new(),
+        interaction: InteractionState::default(),
         shift: false,
+        accesskit: None,
+        a11y_update: Rc::new(RefCell::new(None)),
+        last_a11y_tree: None,
+        previous_a11y: None,
     };
     event_loop.run_app(&mut app)?;
     Ok(())
@@ -73,20 +109,36 @@ struct App {
     current: Option<(Scope, Element)>,
     cursor: (f64, f64),
     scale: f32,
+    /// Focused element in the current tree, refreshed after every rebuild.
     focused: Option<Element>,
-    focusables: Vec<Element>,
+    interaction: InteractionState,
     shift: bool,
+    proxy: winit::event_loop::EventLoopProxy<UserEvent>,
+    accesskit: Option<accesskit_winit::Adapter>,
+    a11y_update: Rc<RefCell<Option<accesskit::TreeUpdate>>>,
+    last_a11y_tree: Option<zberg_core::accesskit::AccessKitTree>,
+    previous_a11y: Option<zberg_core::A11yNode>,
 }
 
 impl App {
-    fn rebuild(&mut self) -> Option<Element> {
+    fn rebuild(&mut self) -> Element {
         if let Some((scope, _)) = self.current.take() {
             dispose_scope(scope);
         }
         let scope = create_scope();
         let root = with_scope(scope, || (self.build)());
         self.current = Some((scope, root));
-        Some(root)
+        root
+    }
+
+    fn current_root(&self) -> Option<Element> {
+        self.current.as_ref().map(|(_, root)| *root)
+    }
+
+    fn request_redraw(&self) {
+        if let Some(window) = &self.window {
+            window.request_redraw();
+        }
     }
 
     fn draw(&mut self) {
@@ -98,24 +150,22 @@ impl App {
         let scale = window.scale_factor() as f32;
         let logical = (pw as f32 / scale, ph as f32 / scale);
 
-        let Some(root) = self.rebuild() else {
-            return;
-        };
-        self.focusables = focusables(root);
-        if self
-            .focused
-            .is_none_or(|focused| !self.focusables.contains(&focused))
-        {
-            self.focused = self.focusables.first().copied();
-        }
+        let root = self.rebuild();
         if compute_layout(root, Size::new(logical.0, logical.1), &mut self.engine).is_err() {
             return;
         }
-        let pixmap = self.renderer.render(
-            root,
-            &self.options.theme,
-            &RenderOptions::new(pw, ph).scale(1.0),
-        );
+        // Recompute hover from the pointer position against the new tree.
+        let hovered = hit_test(root, self.cursor.0 as f32, self.cursor.1 as f32);
+        self.interaction.set_hover(root, hovered);
+        let resolved = self.interaction.resolve(root);
+        self.focused = resolved.focused;
+
+        self.publish_accessibility(root, resolved.focused);
+
+        let options = RenderOptions::new(pw, ph)
+            .scale(1.0)
+            .node_states(resolved.states);
+        let pixmap = self.renderer.render(root, &self.options.theme, &options);
         let Some(surface) = self.surface.as_mut() else {
             return;
         };
@@ -133,66 +183,172 @@ impl App {
         }
         self.scale = scale;
     }
+
+    fn refresh_focus(&mut self) {
+        if let Some(root) = self.current_root() {
+            self.focused = self.interaction.resolve(root).focused;
+        }
+    }
+
+    /// Build the AccessKit tree for the current frame, log live-region
+    /// announcements when `ZBERG_A11Y_LOG` is set, and push the update to the
+    /// platform adapter when assistive technology is active.
+    fn publish_accessibility(&mut self, root: Element, focused: Option<Element>) {
+        let tree = zberg_core::accesskit::build(root, focused);
+        let announcements = zberg_core::live_announcements(self.previous_a11y.as_ref(), &tree.a11y);
+        if !announcements.is_empty() && std::env::var_os("ZBERG_A11Y_LOG").is_some() {
+            for announcement in &announcements {
+                eprintln!(
+                    "[zberg a11y] announce ({:?}): {}",
+                    announcement.politeness, announcement.message
+                );
+            }
+        }
+        self.previous_a11y = Some(tree.a11y.clone());
+        *self.a11y_update.borrow_mut() = Some(tree.update.clone());
+        self.last_a11y_tree = Some(tree);
+        if let Some(adapter) = self.accesskit.as_mut() {
+            let cell = self.a11y_update.clone();
+            adapter.update_if_active(move || {
+                cell.borrow()
+                    .clone()
+                    .expect("accessibility tree is built before update")
+            });
+        }
+    }
+
+    fn handle_a11y_action(&mut self, action: accesskit::Action, target: accesskit::NodeId) {
+        let Some(root) = self.current_root() else {
+            return;
+        };
+        let Some(element) = self
+            .last_a11y_tree
+            .as_ref()
+            .and_then(|tree| tree.element(target))
+        else {
+            return;
+        };
+        match action {
+            accesskit::Action::Click => {
+                self.interaction.focus_from_pointer(root, element);
+                self.refresh_focus();
+                zberg_core::activate(element);
+                self.request_redraw();
+            }
+            accesskit::Action::Focus => {
+                self.interaction.focused_path = path_of(root, element);
+                self.interaction.focus_visible = true;
+                self.refresh_focus();
+                self.request_redraw();
+            }
+            _ => {}
+        }
+    }
 }
 
-impl ApplicationHandler for App {
+impl ApplicationHandler<UserEvent> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         let attrs = Window::default_attributes()
             .with_title(self.options.title.clone())
             .with_inner_size(LogicalSize::new(
                 self.options.width as f64,
                 self.options.height as f64,
-            ));
+            ))
+            // AccessKit requires the adapter to exist before the window is
+            // first shown, so create it hidden and reveal it afterwards.
+            .with_visible(false);
         let window = Arc::new(event_loop.create_window(attrs).expect("window"));
         let context = softbuffer::Context::new(window.clone()).expect("softbuffer context");
         let surface = softbuffer::Surface::new(&context, window.clone()).expect("surface");
         self.scale = window.scale_factor() as f32;
+        let proxy = self.proxy.clone();
+        self.accesskit = Some(accesskit_winit::Adapter::with_event_loop_proxy(
+            event_loop, &window, proxy,
+        ));
+        window.set_visible(true);
         self.window = Some(window);
         self.surface = Some(surface);
         event_loop.set_control_flow(ControlFlow::Wait);
     }
 
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: UserEvent) {
+        use accesskit_winit::WindowEvent as AkEvent;
+        match event.0.window_event {
+            AkEvent::InitialTreeRequested => {
+                if let Some(adapter) = self.accesskit.as_mut() {
+                    let cell = self.a11y_update.clone();
+                    adapter.update_if_active(move || {
+                        cell.borrow()
+                            .clone()
+                            .expect("accessibility tree is built before update")
+                    });
+                }
+            }
+            AkEvent::ActionRequested(request) => {
+                self.handle_a11y_action(request.action, request.target_node);
+            }
+            AkEvent::AccessibilityDeactivated => {}
+        }
+    }
+
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        if let (Some(window), Some(adapter)) = (self.window.clone(), self.accesskit.as_mut()) {
+            adapter.process_event(&window, &event);
+        }
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::ModifiersChanged(modifiers) => {
                 self.shift = modifiers.state().shift_key();
             }
-            WindowEvent::Resized(_) => {
-                if let Some(window) = &self.window {
-                    window.request_redraw();
-                }
-            }
+            WindowEvent::Resized(_) => self.request_redraw(),
             WindowEvent::CursorMoved { position, .. } => {
-                self.cursor = (
+                let next = (
                     position.x / self.scale as f64,
                     position.y / self.scale as f64,
                 );
+                if next != self.cursor {
+                    self.cursor = next;
+                    if let Some(root) = self.current_root() {
+                        let before = self.interaction.hovered_path.clone();
+                        let hit = hit_test(root, self.cursor.0 as f32, self.cursor.1 as f32);
+                        self.interaction.set_hover(root, hit);
+                        if before != self.interaction.hovered_path {
+                            self.request_redraw();
+                        }
+                    }
+                }
+            }
+            WindowEvent::CursorLeft { .. } => {
+                if self.interaction.hovered_path.is_some() {
+                    self.interaction.hovered_path = None;
+                    self.request_redraw();
+                }
             }
             WindowEvent::MouseInput {
                 state: ElementState::Pressed,
                 button: MouseButton::Left,
                 ..
             } => {
-                if let Some(root) = self.current.as_ref().map(|(_, root)| *root) {
+                if let Some(root) = self.current_root() {
                     let (x, y) = (self.cursor.0 as f32, self.cursor.1 as f32);
-                    if let Some(mut hit) = hit_test(root, x, y) {
-                        loop {
-                            if self.focusables.contains(&hit) {
-                                self.focused = Some(hit);
-                                break;
-                            }
-                            match parent(hit) {
-                                Some(up) => hit = up,
-                                None => break,
-                            }
-                        }
+                    let hit = hit_test(root, x, y);
+                    self.interaction.set_pressed(root, hit);
+                    if let Some(hit) = hit {
+                        self.interaction.focus_from_pointer(root, hit);
+                        self.interaction.set_hover(root, Some(hit));
                     }
-                    if dispatch_click(root, x, y)
-                        && let Some(window) = &self.window
-                    {
-                        window.request_redraw();
-                    }
+                    self.refresh_focus();
+                    dispatch_click(root, x, y);
+                    self.request_redraw();
+                }
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Released,
+                button: MouseButton::Left,
+                ..
+            } => {
+                if self.interaction.pressed_path.take().is_some() {
+                    self.request_redraw();
                 }
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
@@ -209,32 +365,21 @@ impl ApplicationHandler for App {
                     };
                 }
                 if key == Key::Tab {
-                    if !self.focusables.is_empty() {
-                        let len = self.focusables.len();
-                        let next = self
-                            .focusables
-                            .iter()
-                            .position(|focused| Some(*focused) == self.focused)
-                            .map(|index| {
-                                if self.shift {
-                                    (index + len - 1) % len
-                                } else {
-                                    (index + 1) % len
-                                }
-                            })
-                            .unwrap_or(0);
-                        self.focused = Some(self.focusables[next]);
-                        if let Some(window) = &self.window {
-                            window.request_redraw();
-                        }
+                    if let Some(root) = self.current_root() {
+                        self.interaction
+                            .move_focus(root, if self.shift { -1 } else { 1 });
+                        self.refresh_focus();
+                        self.request_redraw();
                     }
                     return;
                 }
-                if let Some(target) = self.focused
-                    && dispatch_key(target, key)
-                    && let Some(window) = &self.window
-                {
-                    window.request_redraw();
+                let visibility_changed = !self.interaction.focus_visible;
+                if self.focused.is_some() {
+                    self.interaction.focus_visible = true;
+                }
+                let handled = self.focused.is_some_and(|target| dispatch_key(target, key));
+                if handled || (visibility_changed && self.focused.is_some()) {
+                    self.request_redraw();
                 }
             }
             WindowEvent::RedrawRequested => self.draw(),
@@ -243,10 +388,8 @@ impl ApplicationHandler for App {
     }
 
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
-        if self.current.is_none()
-            && let Some(window) = &self.window
-        {
-            window.request_redraw();
+        if self.current.is_none() {
+            self.request_redraw();
         }
     }
 }

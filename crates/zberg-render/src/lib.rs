@@ -13,8 +13,8 @@ use tiny_skia::{
     Stroke, Transform,
 };
 use zberg_core::{
-    Element, NodeKind, TextEngine, TextStyle, children, node_kind, node_layout, node_style,
-    node_text, node_text_style,
+    Element, NodeKind, TextEngine, TextStyle, absolute_rect, children, is_disabled, node_kind,
+    node_layout, node_style, node_text, node_text_style,
 };
 use zberg_style::{Color, State, Theme};
 
@@ -23,7 +23,13 @@ pub struct RenderOptions {
     pub height: u32,
     pub scale: f32,
     pub background: Option<Color>,
+    /// States applied to every node (used by golden tests to render a whole
+    /// scene in one state).
     pub states: Vec<State>,
+    /// States applied to individual nodes (used by the shell for hover, press,
+    /// and keyboard focus). Combined with `states` and with `Disabled`, which
+    /// is derived automatically from the node tree.
+    pub node_states: Vec<(Element, State)>,
 }
 
 impl RenderOptions {
@@ -34,7 +40,14 @@ impl RenderOptions {
             scale: 1.0,
             background: None,
             states: Vec::new(),
+            node_states: Vec::new(),
         }
+    }
+
+    /// Add per-node states for this frame.
+    pub fn node_states(mut self, states: impl IntoIterator<Item = (Element, State)>) -> Self {
+        self.node_states.extend(states);
+        self
     }
 
     pub fn scale(mut self, scale: f32) -> Self {
@@ -58,6 +71,26 @@ pub struct Renderer {
     cache: SwashCache,
 }
 
+struct StateResolver<'a> {
+    global: &'a [State],
+    per_node: &'a [(Element, State)],
+}
+
+impl StateResolver<'_> {
+    fn states_for(&self, element: Element) -> Vec<State> {
+        let mut states = self.global.to_vec();
+        for (node, state) in self.per_node {
+            if *node == element && !states.contains(state) {
+                states.push(*state);
+            }
+        }
+        if is_disabled(element) && !states.contains(&State::Disabled) {
+            states.push(State::Disabled);
+        }
+        states
+    }
+}
+
 const INTER: &[u8] = include_bytes!("../assets/Inter.ttf");
 
 /// Measurement engine pinned to the same embedded Inter font the renderer
@@ -76,6 +109,10 @@ impl Renderer {
     }
 
     pub fn render(&mut self, root: Element, theme: &Theme, options: &RenderOptions) -> Pixmap {
+        let resolver = StateResolver {
+            global: &options.states,
+            per_node: &options.node_states,
+        };
         let scale = options.scale.max(0.1);
         let width = (options.width as f32 * scale).ceil() as u32;
         let height = (options.height as f32 * scale).ceil() as u32;
@@ -85,27 +122,26 @@ impl Renderer {
             .unwrap_or_else(|| theme.color(zberg_style::Token::Surface));
         pixmap.fill(to_skia(background, 1.0));
 
-        self.render_element(
-            &mut pixmap,
-            root,
-            0.0,
-            0.0,
-            theme,
-            &options.states,
-            None,
-            scale,
-        );
+        self.render_element(&mut pixmap, root, 0.0, 0.0, theme, &resolver, None, scale);
         let mut portals = Vec::new();
         collect_portals(root, &mut portals);
         for portal in portals {
+            // Portal content is painted in root coordinates; the portal's own
+            // absolute origin (its parent's position) offsets the layer.
+            let origin = absolute_rect(portal).unwrap_or(zberg_core::LayoutRect {
+                x: 0.0,
+                y: 0.0,
+                width: 0.0,
+                height: 0.0,
+            });
             for child in children(portal) {
                 self.render_element(
                     &mut pixmap,
                     child,
-                    0.0,
-                    0.0,
+                    origin.x,
+                    origin.y,
                     theme,
-                    &options.states,
+                    &resolver,
                     None,
                     scale,
                 );
@@ -122,7 +158,7 @@ impl Renderer {
         offset_x: f32,
         offset_y: f32,
         theme: &Theme,
-        states: &[State],
+        resolver: &StateResolver<'_>,
         inherited_text: Option<Color>,
         scale: f32,
     ) {
@@ -135,7 +171,8 @@ impl Renderer {
         let x = offset_x + rect.x;
         let y = offset_y + rect.y;
 
-        let resolved = node_style(element).map(|style| style.resolve(theme, states));
+        let active = resolver.states_for(element);
+        let resolved = node_style(element).map(|style| style.resolve(theme, &active));
         let opacity = resolved.map(|style| style.opacity).unwrap_or(1.0);
         let radius = resolved.map(|style| style.radius).unwrap_or(0.0);
 
@@ -189,7 +226,7 @@ impl Renderer {
                         -x,
                         -y,
                         theme,
-                        states,
+                        resolver,
                         Some(text_color),
                         scale,
                     );
@@ -206,7 +243,16 @@ impl Renderer {
             }
         }
         for child in children(element) {
-            self.render_element(pixmap, child, x, y, theme, states, Some(text_color), scale);
+            self.render_element(
+                pixmap,
+                child,
+                x,
+                y,
+                theme,
+                resolver,
+                Some(text_color),
+                scale,
+            );
         }
     }
 

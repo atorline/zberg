@@ -1,4 +1,8 @@
 //! Golden images for the dev renderer. Run with `UPDATE_GOLDEN=1` to regenerate.
+//!
+//! Baselines live in `tests/golden/` on macOS (the reference platform) and in
+//! `tests/golden/linux` / `tests/golden/windows` elsewhere, because glyph
+//! rasterization differs slightly across platforms.
 
 use std::path::{Path, PathBuf};
 
@@ -17,13 +21,7 @@ struct Scene {
 
 #[test]
 fn golden_images_match() {
-    // Text rasterization differs between platforms. Goldens are pinned to macOS
-    // until per-platform baselines exist.
-    if !cfg!(target_os = "macos") {
-        eprintln!("golden images are pinned to macOS; skipping on this platform");
-        return;
-    }
-    let update = std::env::var_os("UPDATE_GOLDEN").is_some();
+    let update = std::env::var("UPDATE_GOLDEN").is_ok_and(|value| value == "1");
     let mut engine = TextEngine::new();
     let mut renderer = Renderer::new();
 
@@ -48,14 +46,23 @@ fn golden_images_match() {
         let path = golden_path(scene.name);
 
         if update {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).expect("create golden dir");
+            }
             pixmap.save_png(&path).expect("write golden");
             continue;
         }
 
         let golden = Pixmap::load_png(&path).unwrap_or_else(|error| {
+            let actual = path.with_extension("actual.png");
+            if let Some(parent) = actual.parent() {
+                std::fs::create_dir_all(parent).expect("create golden dir");
+            }
+            pixmap.save_png(&actual).expect("write actual");
             panic!(
-                "missing golden {}: {error}. Run UPDATE_GOLDEN=1",
-                path.display()
+                "missing golden {}: {error}. Wrote {}; run UPDATE_GOLDEN=1",
+                path.display(),
+                actual.display()
             )
         });
         let diff = compare(&pixmap, &golden);
@@ -109,9 +116,13 @@ fn compare(actual: &Pixmap, golden: &Pixmap) -> Diff {
 }
 
 fn golden_path(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/golden")
-        .join(format!("{name}.png"))
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
+    let dir = if cfg!(target_os = "macos") {
+        base
+    } else {
+        base.join(std::env::consts::OS)
+    };
+    dir.join(format!("{name}.png"))
 }
 
 fn scenes() -> Vec<Scene> {

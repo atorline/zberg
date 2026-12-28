@@ -283,3 +283,18 @@ pub fn role_of(element: Element) -> Option<Role> {
             .and_then(|attrs| attrs.role)
     })
 }
+
+pub(crate) fn set_not_focusable(element: Element, value: bool) {
+    with_rt(|rt| {
+        if value {
+            rt.not_focusable.borrow_mut().insert(element.0);
+        } else {
+            rt.not_focusable.borrow_mut().remove(&element.0);
+        }
+    });
+}
+
+/// False when the element is an explicit non-tab-stop (composite wrappers).
+pub fn is_focusable_node(element: Element) -> bool {
+    with_rt(|rt| !rt.not_focusable.borrow().contains(&element.0))
+}

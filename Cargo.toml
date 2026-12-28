@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "xtask"]
 
 [workspace.package]
 version = "0.2.0"
@@ -11,3 +11,4 @@ repository = "https://github.com/atorline/zberg"
 [profile.release]
 lto = "fat"
 codegen-units = 1
+strip = "symbols"

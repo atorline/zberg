@@ -23,6 +23,8 @@
 mod arena;
 
 pub mod a11y;
+#[cfg(feature = "accesskit")]
+pub mod accesskit;
 
 pub mod diagnostics;
 pub mod events;
@@ -37,12 +39,15 @@ pub mod tree;
 pub mod view;
 pub mod widgets;
 
-pub use a11y::{A11yAttrs, A11yNode, Role, a11y_tree, subtree_text};
+pub use a11y::{
+    A11yAttrs, A11yNode, LiveAnnouncement, Politeness, Role, a11y_tree, live_announcements,
+    subtree_text,
+};
 pub use diagnostics::take_dirty;
-pub use events::{Key, dispatch_click, dispatch_key, focusables, hit_test};
+pub use events::{Key, activate, dispatch_click, dispatch_key, focusables, hit_test};
 pub use input::{FocusKey, FocusManager, TextEdit};
 #[cfg(feature = "text")]
-pub use layout::compute_layout;
+pub use layout::{compute_layout, viewport};
 pub use list::{ListStore, ScrollState, VirtualList};
 pub use reactive::{Effect, Memo, ReadSignal, Signal, batch, effect, memo, signal, untrack};
 pub use scope::{Scope, create_scope, current_scope, dispose_scope, with_scope};
@@ -56,7 +61,9 @@ pub use tree::{
     Element, NodeKind, a11y_attrs, absolute_rect, children, is_disabled, is_inert, node_count,
     node_kind, node_layout, node_style, node_text, role_of,
 };
-pub use view::{Container, TextSource, column, portal, row, spacer, stack, text, text_with_style};
+pub use view::{
+    Container, TextSource, column, portal, portal_at, row, spacer, stack, text, text_with_style,
+};
 pub use widgets::{
     ListWidget, MenuWidget, Overlay, TextArea, TextInput, handle_text_input_key, text_input_display,
 };

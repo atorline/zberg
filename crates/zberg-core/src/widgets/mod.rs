@@ -266,6 +266,7 @@ impl TextArea {
 fn input_view(edit: &Rc<RefCell<TextEdit>>, height: f32, multiline: bool) -> Element {
     let state = edit.clone();
     let display = text_input_display(edit);
+    let value = edit.borrow().text().to_owned();
     let role = if multiline {
         crate::a11y::Role::MultilineTextInput
     } else {
@@ -275,7 +276,7 @@ fn input_view(edit: &Rc<RefCell<TextEdit>>, height: f32, multiline: bool) -> Ele
         .style(LayoutStyle::new().height(height))
         .class("bg-surface-raised border border-strong rounded-md px-2")
         .role(role)
-        .aria_value(display.clone())
+        .aria_value(value)
         .on_key(move |key| handle_text_input_key(&mut state.borrow_mut(), key, multiline))
         .child(text(display))
         .build()

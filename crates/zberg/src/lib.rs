@@ -30,6 +30,7 @@
 //! See `plan/M6.md` for the feature matrix CI verifies.
 
 #![forbid(unsafe_code)]
+#![deny(missing_docs)]
 
 pub use zberg_core as core;
 pub use zberg_core::*;
@@ -65,28 +66,36 @@ mod app {
     /// chainable setters.
     #[derive(Clone, Debug)]
     pub struct RunOptions {
+        /// Window title.
         pub title: String,
+        /// Initial window width in logical pixels.
         pub width: u32,
+        /// Initial window height in logical pixels.
         pub height: u32,
+        /// Theme used to resolve style tokens.
         pub theme: Theme,
     }
 
     impl RunOptions {
+        /// Default options: 800x600 window titled "Zberg" with the light theme.
         pub fn new() -> Self {
             Self::default()
         }
 
+        /// Set the window title.
         pub fn title(mut self, title: impl Into<String>) -> Self {
             self.title = title.into();
             self
         }
 
+        /// Set the initial window size in logical pixels.
         pub fn size(mut self, width: u32, height: u32) -> Self {
             self.width = width;
             self.height = height;
             self
         }
 
+        /// Set the theme (light, dark, or high contrast).
         pub fn theme(mut self, theme: Theme) -> Self {
             self.theme = theme;
             self

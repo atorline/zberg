@@ -15,11 +15,28 @@
 //! - Styling uses only utility classes parsed by `zberg-style`.
 //! - No component touches internal APIs. If the kit needs something, it is
 //!   added to `zberg-core`'s public surface first.
+//!
+//! # Example
+//!
+//! ```
+//! use zberg_core::{column, signal};
+//! use zberg_kit::{Button, Checkbox};
+//!
+//! let agree = signal(false);
+//! let view = column()
+//!     .child(Checkbox::new("I agree", agree).view())
+//!     .child(Button::new("Continue").on_click(move || agree.set(true)).view())
+//!     .build();
+//! # let _ = view;
+//! ```
+
+#![deny(missing_docs)]
 
 mod button;
 mod feedback;
 mod field;
 mod input;
+mod popup;
 mod selection;
 
 use zberg_core::LayoutStyle;
@@ -33,9 +50,13 @@ pub use selection::{Checkbox, Radio, Select, Switch, Tabs};
 /// Visual weight of a control.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Variant {
+    /// High-emphasis action on an accent background.
     Primary,
+    /// Medium-emphasis action on a raised surface.
     Secondary,
+    /// Low-emphasis action without a visible border.
     Ghost,
+    /// Destructive action on a danger background.
     Danger,
 }
 
@@ -43,12 +64,16 @@ pub enum Variant {
 /// `zberg_core::Size` (layout dimensions) in glob preludes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ControlSize {
+    /// Compact controls (28 px).
     Sm,
+    /// Default controls (36 px).
     Md,
+    /// Large controls (44 px).
     Lg,
 }
 
 impl ControlSize {
+    /// Height in logical pixels for this control size.
     pub fn height(self) -> f32 {
         match self {
             ControlSize::Sm => 28.0,
@@ -69,9 +94,13 @@ impl ControlSize {
 /// Semantic intent for banners, badges, and toasts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone {
+    /// Neutral informational message.
     Info,
+    /// Positive confirmation.
     Success,
+    /// Needs attention but is not an error.
     Warning,
+    /// Error or destructive outcome.
     Danger,
 }
 

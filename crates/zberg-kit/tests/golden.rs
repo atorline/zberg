@@ -1,9 +1,9 @@
 //! Golden images for every kit component in three themes.
 //!
 //! Each image is a three-panel strip: light, dark, high contrast. Panels are
-//! 360px wide. Run with `UPDATE_GOLDEN=1` to regenerate. Like the renderer
-//! goldens, these are pinned to macOS because text rasterization differs by
-//! platform.
+//! 360px wide. Run with `UPDATE_GOLDEN=1` to regenerate. macOS baselines live
+//! in `tests/golden/`; Linux and Windows baselines live in `tests/golden/linux`
+//! and `tests/golden/windows` because glyph rasterization differs slightly.
 
 use std::path::{Path, PathBuf};
 
@@ -378,11 +378,7 @@ fn scenes() -> Vec<Scene> {
 
 #[test]
 fn golden_images_match() {
-    if !cfg!(target_os = "macos") {
-        eprintln!("kit goldens are pinned to macOS; skipping on this platform");
-        return;
-    }
-    let update = std::env::var_os("UPDATE_GOLDEN").is_some();
+    let update = std::env::var("UPDATE_GOLDEN").is_ok_and(|value| value == "1");
     let themes = [Theme::light(), Theme::dark(), Theme::high_contrast()];
     let mut engine = zberg_render::text_engine();
     let mut renderer = Renderer::new();
@@ -415,9 +411,15 @@ fn golden_images_match() {
             continue;
         }
         let golden = Pixmap::load_png(&path).unwrap_or_else(|error| {
+            let actual = path.with_extension("actual.png");
+            if let Some(parent) = actual.parent() {
+                std::fs::create_dir_all(parent).expect("create golden dir");
+            }
+            strip.save_png(&actual).expect("write actual");
             panic!(
-                "missing golden {}: {error}. Run UPDATE_GOLDEN=1",
-                path.display()
+                "missing golden {}: {error}. Wrote {}; run UPDATE_GOLDEN=1",
+                path.display(),
+                actual.display()
             )
         });
         let diff = compare(&strip, &golden);
@@ -471,9 +473,13 @@ fn compare(actual: &Pixmap, golden: &Pixmap) -> Diff {
 }
 
 fn golden_path(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/golden")
-        .join(format!("{name}.png"))
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
+    let dir = if cfg!(target_os = "macos") {
+        base
+    } else {
+        base.join(std::env::consts::OS)
+    };
+    dir.join(format!("{name}.png"))
 }
 
 fn pixmap_to_png(pixmap: &Pixmap, path: &Path) {

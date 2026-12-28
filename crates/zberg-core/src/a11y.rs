@@ -291,3 +291,136 @@ fn collect_text(element: Element, out: &mut String) {
         collect_text(child, out);
     }
 }
+
+/// How urgently a live-region change should be announced.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Politeness {
+    /// `Status` regions (info, success).
+    Polite,
+    /// `Alert` regions (warning, danger).
+    Assertive,
+}
+
+/// A new or changed live-region message between two frames.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LiveAnnouncement {
+    pub politeness: Politeness,
+    pub message: String,
+}
+
+fn collect_live(node: &A11yNode, out: &mut Vec<LiveAnnouncement>) {
+    let politeness = match node.role {
+        Role::Status => Some(Politeness::Polite),
+        Role::Alert => Some(Politeness::Assertive),
+        _ => None,
+    };
+    if let Some(politeness) = politeness {
+        let message = if !node.name.is_empty() {
+            node.name.clone()
+        } else {
+            node.value.clone().unwrap_or_default()
+        };
+        if !message.is_empty() {
+            out.push(LiveAnnouncement {
+                politeness,
+                message,
+            });
+        }
+    }
+    for child in &node.children {
+        collect_live(child, out);
+    }
+}
+
+/// Compare the live regions (`Status` and `Alert` nodes) of two frames and
+/// return messages that are new or changed in `next`. Unchanged live regions
+/// are not announced again on every rebuild.
+pub fn live_announcements(previous: Option<&A11yNode>, next: &A11yNode) -> Vec<LiveAnnouncement> {
+    let mut before = Vec::new();
+    if let Some(previous) = previous {
+        collect_live(previous, &mut before);
+    }
+    let mut now = Vec::new();
+    collect_live(next, &mut now);
+    now.into_iter()
+        .filter(|announcement| !before.contains(announcement))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::view::{column, row, text};
+    use crate::widgets::Overlay;
+
+    fn toast(message: &str) -> crate::Element {
+        row()
+            .role(Role::Status)
+            .aria_label(message)
+            .child(text(message))
+            .build()
+    }
+
+    fn alert(message: &str) -> crate::Element {
+        row()
+            .role(Role::Alert)
+            .aria_label(message)
+            .child(text(message))
+            .build()
+    }
+
+    #[test]
+    fn live_announcements_fire_only_for_new_or_changed_regions() {
+        let frame1 = a11y_tree(column().child(toast("Saved")).build());
+        let none = live_announcements(None, &frame1);
+        assert_eq!(
+            none,
+            vec![LiveAnnouncement {
+                politeness: Politeness::Polite,
+                message: "Saved".into()
+            }]
+        );
+        // Rebuilding the same view does not announce again.
+        let frame2 = a11y_tree(column().child(toast("Saved")).build());
+        assert!(live_announcements(Some(&frame1), &frame2).is_empty());
+        // A new alert is assertive; the unchanged toast is not repeated.
+        let frame3 = a11y_tree(
+            column()
+                .child(toast("Saved"))
+                .child(alert("Failed"))
+                .build(),
+        );
+        assert_eq!(
+            live_announcements(Some(&frame2), &frame3),
+            vec![LiveAnnouncement {
+                politeness: Politeness::Assertive,
+                message: "Failed".into()
+            }]
+        );
+        // Changing the message announces the new text.
+        let frame4 = a11y_tree(column().child(toast("Saved again")).build());
+        assert_eq!(
+            live_announcements(Some(&frame3), &frame4),
+            vec![LiveAnnouncement {
+                politeness: Politeness::Polite,
+                message: "Saved again".into()
+            }]
+        );
+    }
+
+    #[test]
+    fn live_regions_inside_inert_overlays_are_silent() {
+        let dialog = Overlay::new(1);
+        dialog.open();
+        let root = dialog.view(
+            || column().child(toast("Background saved")).build(),
+            |_| column().child(alert("Dialog error")).build(),
+        );
+        let tree = a11y_tree(root);
+        let messages: Vec<String> = live_announcements(None, &tree)
+            .into_iter()
+            .map(|announcement| announcement.message)
+            .collect();
+        assert_eq!(messages, vec!["Dialog error".to_string()]);
+    }
+}

@@ -97,7 +97,6 @@ pub fn signal<T: 'static>(value: T) -> Signal<T> {
         let slot = Rc::new(SignalSlot {
             value: RefCell::new(Box::new(value)),
             version: Cell::new(0),
-            subscribers: RefCell::new(Vec::new()),
         });
         let id = rt.signals.borrow_mut().insert(slot);
         rt.own(Owned::Signal(id));

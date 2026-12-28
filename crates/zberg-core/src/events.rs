@@ -6,8 +6,8 @@
 
 use crate::a11y::Role;
 use crate::tree::{
-    Element, NodeKind, absolute_rect, children, handler_of, is_disabled, is_inert, key_handler_of,
-    node_kind, parent_of_public, role_of,
+    Element, NodeKind, absolute_rect, children, handler_of, is_disabled, is_focusable_node,
+    is_inert, key_handler_of, node_kind, parent_of_public, role_of,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +29,21 @@ pub enum Key {
     Home,
     End,
     Tab,
+}
+
+/// Invoke the click handler of a specific element directly (used by the
+/// accessibility bridge for `Action::Click`). Disabled and inert elements do
+/// nothing and return `false`.
+pub fn activate(element: Element) -> bool {
+    if is_inert(element) || is_disabled(element) {
+        return false;
+    }
+    if let Some(handler) = handler_of(element) {
+        handler();
+        true
+    } else {
+        false
+    }
 }
 
 pub fn dispatch_click(root: Element, x: f32, y: f32) -> bool {
@@ -107,11 +122,11 @@ pub fn focusables(root: Element) -> Vec<Element> {
 }
 
 fn collect_focusables(element: Element, out: &mut Vec<Element>, _in_portal: bool) {
-    if is_inert(element) || is_disabled(element) {
+    if node_kind(element) == Some(NodeKind::Portal) || is_inert(element) || is_disabled(element) {
         return;
     }
     let interactive_role = role_of(element).is_some_and(Role::is_interactive);
-    if key_handler_of(element).is_some() || interactive_role {
+    if (key_handler_of(element).is_some() || interactive_role) && is_focusable_node(element) {
         out.push(element);
     }
     for child in children(element) {

@@ -32,12 +32,30 @@ RadioGroup "Size"
   RadioButton "Large" checked=false
 
 ### select
-ComboBox "Letter" value="Beta" expanded=false
+Group
+  ComboBox "Letter" value="Beta" expanded=false
+
+### select_open
+Group
+  ComboBox "Letter" value="Beta" expanded=true
+  ListBox "Letter options"
+    ListBoxOption "Alpha"
+    ListBoxOption "Beta" selected
+    ListBoxOption "Gamma"
+
+### combobox_open
+Group
+  ComboBox "Fruit" value="Apple" expanded=true
+  Button "Fruit options" expanded=true
+  ListBox "Fruit options"
+    ListBoxOption "Apple" selected
+    ListBoxOption "Banana"
+    ListBoxOption "Cherry"
 
 ### combobox
 Group
   ComboBox "Fruit" value="Apple" expanded=false
-  Button "Fruit options"
+  Button "Fruit options" expanded=false
 
 ### field
 Group "Email" required invalid

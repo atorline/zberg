@@ -3,7 +3,7 @@
 use crate::a11y::{A11yAttrs, Role};
 use crate::tree::{
     Element, NodeKind, append_child, create_node, set_a11y, set_disabled, set_handler, set_inert,
-    set_key_handler, set_layout_style, set_visual_style,
+    set_key_handler, set_layout_style, set_not_focusable, set_visual_style,
 };
 use std::rc::Rc;
 use zberg_layout::{FlexDirection, LayoutStyle};
@@ -19,6 +19,7 @@ pub struct Container {
     key: Option<Rc<dyn Fn(crate::events::Key) -> bool>>,
     inert: bool,
     disabled: bool,
+    focusable: bool,
     a11y: A11yAttrs,
 }
 
@@ -33,6 +34,7 @@ impl Container {
             key: None,
             inert: false,
             disabled: false,
+            focusable: true,
             a11y: A11yAttrs::default(),
         }
     }
@@ -83,6 +85,14 @@ impl Container {
     /// accessibility tree, but not clickable, focusable, or keyboard-active.
     pub fn disabled(mut self, value: bool) -> Self {
         self.disabled = value;
+        self
+    }
+
+    /// Whether this node itself is a Tab stop when it has a key handler or an
+    /// interactive role. Composite wrappers set `false` so only their inner
+    /// controls receive focus, while key events still bubble through the wrapper.
+    pub fn focusable(mut self, value: bool) -> Self {
+        self.focusable = value;
         self
     }
 
@@ -187,6 +197,9 @@ impl Container {
         }
         if self.disabled {
             set_disabled(element, true);
+        }
+        if !self.focusable {
+            set_not_focusable(element, true);
         }
         if self.a11y != A11yAttrs::default() {
             set_a11y(element, self.a11y);

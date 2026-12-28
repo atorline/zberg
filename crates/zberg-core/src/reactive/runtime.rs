@@ -29,10 +29,11 @@ pub(crate) enum Dep {
     Memo(MemoId),
 }
 
+/// Per-signal storage. Subscribers live in a side map on the runtime so the
+/// slot stays within the 48-byte structural budget (32 bytes measured).
 pub(crate) struct SignalSlot {
     pub value: RefCell<Box<dyn Any>>,
     pub version: Cell<u64>,
-    pub subscribers: RefCell<Vec<CompRef>>,
 }
 
 pub(crate) type ComputeFn = Box<dyn Fn() -> Box<dyn Any>>;
@@ -70,6 +71,7 @@ pub(crate) struct ScopeSlot {
 
 pub(crate) struct Runtime {
     pub signals: RefCell<Arena<Rc<SignalSlot>>>,
+    pub signal_subscribers: RefCell<HashMap<SignalId, Vec<CompRef>>>,
     pub memos: RefCell<Arena<Rc<MemoSlot>>>,
     pub effects: RefCell<Arena<Rc<EffectSlot>>>,
     pub scopes: RefCell<Arena<ScopeSlot>>,
@@ -83,6 +85,7 @@ pub(crate) struct Runtime {
     pub key_handlers: RefCell<HashMap<Handle, KeyHandler>>,
     pub inert: RefCell<HashSet<Handle>>,
     pub disabled: RefCell<HashSet<Handle>>,
+    pub not_focusable: RefCell<HashSet<Handle>>,
     pub a11y: RefCell<HashMap<Handle, A11yAttrs>>,
     pending_memos: RefCell<Vec<MemoId>>,
     pending_effects: RefCell<Vec<EffectId>>,
@@ -90,6 +93,10 @@ pub(crate) struct Runtime {
     flushing: Cell<bool>,
     dirty_frame: Cell<bool>,
     pub current_scope: Cell<Handle>,
+}
+
+pub(crate) fn signal_slot_size() -> usize {
+    std::mem::size_of::<SignalSlot>()
 }
 
 impl Runtime {
@@ -103,6 +110,7 @@ impl Runtime {
         });
         Self {
             signals: RefCell::new(Arena::new()),
+            signal_subscribers: RefCell::new(HashMap::new()),
             memos: RefCell::new(Arena::new()),
             effects: RefCell::new(Arena::new()),
             scopes: RefCell::new(scopes),
@@ -116,6 +124,7 @@ impl Runtime {
             key_handlers: RefCell::new(HashMap::new()),
             inert: RefCell::new(HashSet::new()),
             disabled: RefCell::new(HashSet::new()),
+            not_focusable: RefCell::new(HashSet::new()),
             a11y: RefCell::new(HashMap::new()),
             pending_memos: RefCell::new(Vec::new()),
             pending_effects: RefCell::new(Vec::new()),
@@ -210,6 +219,7 @@ impl Runtime {
         match owned {
             Owned::Signal(id) => {
                 let _ = self.signals.borrow_mut().remove(id);
+                self.signal_subscribers.borrow_mut().remove(&id);
             }
             Owned::Memo(id) => {
                 if let Some(slot) = self.try_memo_slot(id) {
@@ -244,6 +254,7 @@ impl Runtime {
                 self.key_handlers.borrow_mut().remove(&id);
                 self.inert.borrow_mut().remove(&id);
                 self.disabled.borrow_mut().remove(&id);
+                self.not_focusable.borrow_mut().remove(&id);
                 self.a11y.borrow_mut().remove(&id);
             }
         }
@@ -253,8 +264,12 @@ impl Runtime {
         for dep in deps {
             match dep {
                 Dep::Signal(id) => {
-                    if let Ok(slot) = self.signals.borrow().get(*id) {
-                        slot.subscribers.borrow_mut().retain(|c| *c != who);
+                    let mut map = self.signal_subscribers.borrow_mut();
+                    if let Some(subscribers) = map.get_mut(id) {
+                        subscribers.retain(|c| *c != who);
+                        if subscribers.is_empty() {
+                            map.remove(id);
+                        }
                     }
                 }
                 Dep::Memo(id) => {
@@ -285,6 +300,14 @@ impl Runtime {
                 }
             }
         }
+    }
+
+    pub fn signal_subscribers(&self, id: SignalId) -> Vec<CompRef> {
+        self.signal_subscribers
+            .borrow()
+            .get(&id)
+            .cloned()
+            .unwrap_or_default()
     }
 
     pub fn stats(&self) -> crate::diagnostics::Stats {
@@ -376,6 +399,15 @@ fn take_deps() -> Vec<Dep> {
 }
 
 /// Register a dependency for the currently running computation, if any.
+fn register_dep(dep: Dep) {
+    DEPS.with(|deps| {
+        let mut deps = deps.borrow_mut();
+        if !deps.contains(&dep) {
+            deps.push(dep);
+        }
+    });
+}
+
 pub(crate) fn track(dep: Dep, subscribers: &RefCell<Vec<CompRef>>) {
     let Some(current) = current_comp() else {
         return;
@@ -386,18 +418,27 @@ pub(crate) fn track(dep: Dep, subscribers: &RefCell<Vec<CompRef>>) {
             subs.push(current);
         }
     }
-    DEPS.with(|deps| {
-        let mut deps = deps.borrow_mut();
-        if !deps.contains(&dep) {
-            deps.push(dep);
+    register_dep(dep);
+}
+
+fn track_signal(rt: &Runtime, id: SignalId) {
+    let Some(current) = current_comp() else {
+        return;
+    };
+    {
+        let mut map = rt.signal_subscribers.borrow_mut();
+        let subs = map.entry(id).or_default();
+        if !subs.contains(&current) {
+            subs.push(current);
         }
-    });
+    }
+    register_dep(Dep::Signal(id));
 }
 
 pub(crate) fn signal_read<T: 'static, R>(id: SignalId, f: impl FnOnce(&T) -> R) -> R {
     with_rt(|rt| {
         let slot = rt.signal_slot(id);
-        track(Dep::Signal(id), &slot.subscribers);
+        track_signal(rt, id);
         let value = slot.value.borrow();
         let typed = value.downcast_ref::<T>().unwrap_or_else(|| {
             panic!(
@@ -422,10 +463,9 @@ pub(crate) fn signal_write<T: 'static>(id: SignalId, f: impl FnOnce(&mut T)) {
         f(typed);
     }
     slot.version.set(slot.version.get().wrapping_add(1));
-    let subscribers = slot.subscribers.borrow().clone();
     with_rt(|rt| {
         rt.dirty_frame.set(true);
-        for who in subscribers {
+        for who in rt.signal_subscribers(id) {
             rt.mark_dirty(who);
         }
     });

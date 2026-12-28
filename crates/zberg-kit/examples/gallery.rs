@@ -38,12 +38,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         fruit_index,
     )
     .label("Fruit");
+    let plan_select = Select::new(&["Starter", "Pro", "Team"], plan).label("Plan");
     let dialog = Overlay::new(1);
 
     let build_name = name.clone();
     let build_email = email.clone();
     let build_notes = notes.clone();
     let build_fruit = fruit.clone();
+    let build_select = plan_select.clone();
     let build_dialog = dialog.clone();
 
     let build = move || {
@@ -117,11 +119,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .label("Size")
                     .view(),
             )
-            .child(
-                Select::new(&["Starter", "Pro", "Team"], plan)
-                    .label("Plan")
-                    .view(),
-            );
+            .child(build_select.view());
 
         let mut right = column()
             .class("gap-3")

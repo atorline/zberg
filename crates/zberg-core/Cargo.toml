@@ -10,8 +10,10 @@ repository.workspace = true
 default = ["macros", "text"]
 macros = ["dep:zberg-macros"]
 text = ["dep:cosmic-text"]
+accesskit = ["dep:accesskit"]
 
 [dependencies]
+accesskit = { version = "0.25.2", optional = true }
 cosmic-text = { version = "0.19.0", optional = true }
 unicode-segmentation = "1.14.0"
 zberg-headless = { version = "0.2.0", path = "../zberg-headless" }
