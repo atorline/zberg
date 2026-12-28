@@ -92,7 +92,7 @@ jobs:
             libxkbcommon-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev libxinerama-dev libwayland-dev
 
       - name: CLI tests including scaffold E2E
-        run: cargo test -p zberg-cli --test cli -- --ignored --include-ignored
+        run: cargo test -p zberg-cli --test cli -- --include-ignored
 
   package:
     name: publish dry-run

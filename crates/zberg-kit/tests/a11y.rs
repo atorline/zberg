@@ -131,6 +131,8 @@ fn a11y_snapshots() {
             path.display()
         )
     });
+    // Git on Windows may check the snapshot out with CRLF; normalize.
+    let expected = expected.replace("\r\n", "\n");
     assert_eq!(
         actual, expected,
         "accessibility snapshots changed; run UPDATE_SNAPSHOT=1 and review the diff"
